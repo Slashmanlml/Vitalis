@@ -23,6 +23,31 @@ export interface MiTurno {
   confirmado: boolean;
 }
 
+/** Indicaciones que dejó el médico en una consulta. */
+export interface MiIndicacion {
+  fecha: string;
+  profesionalNombre: string;
+  especialidad: string;
+  indicaciones: string;
+}
+
+export interface MiMedicamentoRecetado {
+  nombre: string;
+  dosis: string;
+  frecuencia: string;
+  duracion: string;
+  indicaciones?: string | null;
+}
+
+export interface MiReceta {
+  id: number;
+  fecha: string;
+  profesionalNombre: string;
+  especialidad: string;
+  observaciones?: string | null;
+  medicamentos: MiMedicamentoRecetado[];
+}
+
 /** Portal del paciente. Ninguna llamada manda un id: el backend usa el token. */
 @Injectable({ providedIn: 'root' })
 export class PortalService {
@@ -36,5 +61,15 @@ export class PortalService {
 
   misTurnos(): Observable<MiTurno[]> {
     return this.http.get<MiTurno[]>(`${this.apiUrl}/mis-turnos`);
+  }
+
+  /** Las indicaciones de sus consultas. Por privacidad, los correos ya no las llevan. */
+  misIndicaciones(): Observable<MiIndicacion[]> {
+    return this.http.get<MiIndicacion[]>(`${this.apiUrl}/mis-indicaciones`);
+  }
+
+  /** Sus recetas con los medicamentos. Por privacidad, los correos ya no las llevan. */
+  misRecetas(): Observable<MiReceta[]> {
+    return this.http.get<MiReceta[]>(`${this.apiUrl}/mis-recetas`);
   }
 }

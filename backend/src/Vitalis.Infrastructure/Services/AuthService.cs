@@ -98,6 +98,8 @@ public class AuthService : IAuthService
         usuario.IntentosFallidos = 0;
         usuario.BloqueadoHasta = null;
         usuario.UltimoAcceso = ahora;
+        // El ingreso queda en la auditoría a nombre de quien entró.
+        _context.UsuarioOperacion = usuario.Email;
         await _context.SaveChangesAsync(cancellationToken);
 
         var (token, expiresAt) = _jwtTokenService.GenerateToken(usuario);

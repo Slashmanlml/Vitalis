@@ -11,4 +11,6 @@ public interface IPortalPacienteService
 {
     Task<MiPerfilPacienteDto> ObtenerMiPerfilAsync(CancellationToken ct = default);
     Task<IEnumerable<MiTurnoDto>> ObtenerMisTurnosAsync(CancellationToken ct = default);
+    Task<IEnumerable<MiIndicacionDto>> ObtenerMisIndicacionesAsync(CancellationToken ct = default);
+    Task<IEnumerable<MiRecetaDto>> ObtenerMisRecetasAsync(CancellationToken ct = default);
 }

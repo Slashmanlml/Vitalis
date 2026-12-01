@@ -14,7 +14,11 @@
   </div>
 
   <div class="filters-bar">
-    <select class="filter-select" [(ngModel)]="filtroEstado">
+    <div class="search-bar">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="Buscar por paciente o número de factura..." [(ngModel)]="busqueda" (input)="aplicarFiltro()" />
+    </div>
+    <select class="filter-select" [(ngModel)]="filtroEstado" (change)="aplicarFiltro()">
       <option value="todas">Todas las facturas</option>
       <option value="Pendiente">Pendientes</option>
       <option value="Pagada">Pagadas</option>
@@ -28,7 +32,7 @@
         <tr><th>Paciente</th><th>Fecha</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr>
       </thead>
       <tbody>
-        <tr *ngFor="let f of filteredFacturas">
+        <tr *ngFor="let f of facturasPagina">
           <td><span class="cell-primary">{{ f.pacienteNombre }}</span></td>
           <td>{{ f.fecha | date:'dd/MM/yyyy' }}</td>
           <td><span class="cell-price">$ {{ f.total | number:'1.2-2' }}</span></td>
@@ -45,7 +49,7 @@
           </td>
         </tr>
         <tr><td colspan="7" style="display:none">
-          <div *ngFor="let f of facturas" [id]="'factura-print-' + f.id">
+          <div *ngFor="let f of facturasPagina" [id]="'factura-print-' + f.id">
             <p><strong>Factura #{{ f.id }}</strong></p>
             <p><strong>Paciente:</strong> {{ f.pacienteNombre }} | <strong>Fecha:</strong> {{ f.fecha | date:'dd/MM/yyyy' }}</p>
             <table><tr><th>Prestación</th><th>Cant</th><th>P.Unit</th><th>Subtotal</th></tr>
@@ -60,6 +64,7 @@
         <tr *ngIf="filteredFacturas.length === 0"><td colspan="7" class="empty-state">No hay facturas</td></tr>
       </tbody>
     </table>
+    <app-paginador [total]="filteredFacturas.length" [pagina]="pagina" [tamanio]="tamanioPagina" (paginaChange)="irAPagina($event)"></app-paginador>
   </div>
 </div>
 
@@ -71,7 +76,7 @@
       <div class="form-group">
         <label>Paciente *</label>
         <select [(ngModel)]="facturaForm.pacienteId">
-          <option [ngValue]="0" disabled>Seleccione paciente</option>
+          <option [ngValue]="0" disabled>Elegí un paciente</option>
           <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.nombre }} {{ p.apellido }}</option>
         </select>
       </div>
@@ -80,7 +85,7 @@
       <h3 class="section-subtitle">Detalles de facturación</h3>
       <div class="detalle-row">
         <select class="detalle-select" [(ngModel)]="nuevoDetalle.prestacionId">
-          <option [ngValue]="0">Seleccione prestación</option>
+          <option [ngValue]="0">Elegí una prestación</option>
           <option *ngFor="let pr of prestaciones" [ngValue]="pr.id">{{ pr.nombre }} (${{ pr.importeBase }})</option>
         </select>
         <input type="number" class="detalle-cant" [(ngModel)]="nuevoDetalle.cantidad" min="1" placeholder="Cant" />

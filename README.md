@@ -31,12 +31,20 @@ dominio propio está en [docs/24-despliegue.md](docs/24-despliegue.md).
 
 ### Usuarios de demostracion
 
+El personal entra con la casilla de su sector en el dominio del consultorio
+(una casilla real por sector, cada una con su propio acceso):
+
 | Rol | Usuario | Contrasenia |
 |---|---|---|
-| Administrador | `admin@vitalis.local` | `Admin123!` |
-| Medico (Laura Martinez, Pediatria) | `lmartinez@vitalis.local` | `Medico123!` |
-| Recepcionista | `recepcion@vitalis.local` | `Recepcion123!` |
-| Facturación | `facturacion@vitalis.local` | `Facturacion123!` |
+| Administrador | `admin@vitalis-salud.com` | `Admin123!` |
+| Medico (Laura Martinez, Pediatria) | `medicos@vitalis-salud.com` | `Medico123!` |
+| Recepcionista | `recepcion@vitalis-salud.com` | `Recepcion123!` |
+| Facturación | `facturacion@vitalis-salud.com` | `Facturacion123!` |
+
+Una base creada con una version anterior (usuarios `@vitalis.local`) se
+actualiza sola al arrancar: el correo de cada usuario pasa a la casilla de su
+sector y las contrasenias no cambian. Ver
+[docs/25-correos-sectorizados.md](docs/25-correos-sectorizados.md).
 
 ### Sin Docker
 
@@ -94,8 +102,10 @@ cd vitalis-frontend && npx ng test --no-watch
 ## Estado
 
 **Sistema funcional con los 10 modulos documentados**, incluyendo auditoria automatica,
-bloqueos de agenda y busqueda global. JWT con autorizacion por rol en los 20 controladores
-de la API, Swagger, PostgreSQL con migraciones EF Core y seed de datos de ejemplo.
+bloqueos de agenda y busqueda global. JWT con autorizacion por rol en los 22 controladores
+de la API, Swagger, PostgreSQL con migraciones EF Core y datos de demostracion de un
+consultorio en funcionamiento (tres meses de actividad que se mantienen al dia solos; ver
+[docs/26-cierre-para-la-defensa.md](docs/26-cierre-para-la-defensa.md)).
 
 Ver [docs/07-estado-actual-del-sistema.md](docs/07-estado-actual-del-sistema.md) para el
 detalle de que esta implementado y que falta, y
@@ -109,4 +119,4 @@ Guía para ejecutar el proyecto: [docs/06-guia-inicio.md](docs/06-guia-inicio.md
 2. Poner tu contraseña de `postgres` en `backend/src/Vitalis.Api/appsettings.Development.json`.
 3. `dotnet run --project backend/src/Vitalis.Api`
 4. `npm start` en `vitalis-frontend`
-5. Login: `admin@vitalis.local` / `Admin123!`
+5. Login: `admin@vitalis-salud.com` / `Admin123!`

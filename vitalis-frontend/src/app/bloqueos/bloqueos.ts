@@ -147,7 +147,7 @@ export class BloqueosComponent implements OnInit {
 
   verificarImpacto() {
     if (!this.formCompleto) {
-      this.toastService.error('Complete profesional, fechas y motivo');
+      this.toastService.error('Completá profesional, fechas y motivo');
       return;
     }
     const rango = this.rangoValido();

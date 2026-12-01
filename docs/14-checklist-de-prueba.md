@@ -21,10 +21,10 @@ apagan.
 
 | Rol | Usuario | Contraseña |
 |---|---|---|
-| Administrador | `admin@vitalis.local` | `Admin123!` |
-| Médico (Laura Martínez, Pediatría) | `lmartinez@vitalis.local` | `Medico123!` |
-| Recepcionista | `recepcion@vitalis.local` | `Recepcion123!` |
-| Facturación | `facturacion@vitalis.local` | `Facturacion123!` |
+| Administrador | `admin@vitalis-salud.com` | `Admin123!` |
+| Médico (Laura Martínez, Pediatría) | `medicos@vitalis-salud.com` | `Medico123!` |
+| Recepcionista | `recepcion@vitalis-salud.com` | `Recepcion123!` |
+| Facturación | `facturacion@vitalis-salud.com` | `Facturacion123!` |
 
 ---
 
@@ -38,7 +38,7 @@ arrancar, y ese código nunca se ejecutó contra una base real.
 En PowerShell:
 
 ```powershell
-cd "C:\Users\Tito\Desktop\New project\backend"
+cd "C:\Users\Tito\Proyectos\Vitalis\vitalis\backend"
 psql -U postgres -c "DROP DATABASE IF EXISTS vitalis;"
 psql -U postgres -c "CREATE DATABASE vitalis;"
 ```
@@ -53,7 +53,7 @@ Te va a pedir la contraseña de PostgreSQL una vez por comando.
 ### 1.2 Levantar la API
 
 ```powershell
-cd "C:\Users\Tito\Desktop\New project\backend\src\Vitalis.Api"
+cd "C:\Users\Tito\Proyectos\Vitalis\vitalis\backend\src\Vitalis.Api"
 dotnet run
 ```
 
@@ -90,7 +90,7 @@ Abrí en el navegador: **http://localhost:5004/swagger**
 En una **segunda** terminal (dejá la primera con la API corriendo):
 
 ```powershell
-cd "C:\Users\Tito\Desktop\New project\vitalis-frontend"
+cd "C:\Users\Tito\Proyectos\Vitalis\vitalis\vitalis-frontend"
 ng serve
 ```
 
@@ -154,7 +154,7 @@ Acá se prueba que los módulos se hablen entre sí. Es el corazón de la demo.
 
 ### 4.1 Como recepcionista
 
-Salí de la sesión y entrá con `recepcion@vitalis.local`.
+Salí de la sesión y entrá con `recepcion@vitalis-salud.com`.
 
 1. **Turnos → Nuevo Turno.** Creá un turno para hoy, dentro del horario de
    atención (lunes a viernes, de 08:00 a 20:00).
@@ -166,7 +166,7 @@ Salí de la sesión y entrá con `recepcion@vitalis.local`.
 
 ### 4.2 Como médico
 
-Salí y entrá con `lmartinez@vitalis.local`.
+Salí y entrá con `medicos@vitalis-salud.com`.
 
 4. **Turnos.** Fijate que veas **solo los turnos de Laura Martínez**, no los de
    toda la clínica.
@@ -181,7 +181,7 @@ Salí y entrá con `lmartinez@vitalis.local`.
 
 ### 4.3 Como administrador
 
-Volvé a entrar como `admin@vitalis.local`.
+Volvé a entrar como `admin@vitalis-salud.com`.
 
 7. **Reportes.** Mirá los indicadores y probá una consulta de detalle por
    profesional con rango de fechas.

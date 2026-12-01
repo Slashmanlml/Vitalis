@@ -10,7 +10,7 @@
   <header class="ficha-header card">
     <div class="ficha-header-main">
       <div class="ficha-avatar-wrapper">
-        <img *ngIf="paciente.fotoUrl" [src]="serverUrl + paciente.fotoUrl" alt="Foto de {{ paciente.nombre }}" class="ficha-avatar" />
+        <img *ngIf="paciente.fotoUrl" [src]="paciente.fotoUrl | archivoSeguro | async" alt="Foto de {{ paciente.nombre }}" class="ficha-avatar" />
         <div *ngIf="!paciente.fotoUrl" class="ficha-avatar-placeholder">
           {{ paciente.nombre.charAt(0) }}{{ paciente.apellido.charAt(0) }}
         </div>
@@ -206,8 +206,8 @@
                 <div class="tl-field" *ngIf="c.estudioAdjuntoUrl">
                   <label>Estudio adjunto</label>
                   <div class="attachment-preview-box">
-                    <a [href]="serverUrl + c.estudioAdjuntoUrl" target="_blank" class="attachment-link">
-                      <img [src]="serverUrl + c.estudioAdjuntoUrl" class="attachment-thumb" alt="Estudio Clínico" />
+                    <a href="#" (click)="$event.preventDefault(); archivos.abrir(c.estudioAdjuntoUrl)" class="attachment-link">
+                      <img [src]="c.estudioAdjuntoUrl | archivoSeguro | async" class="attachment-thumb" alt="Estudio Clínico" />
                       <span>Ver estudio clínico ampliado</span>
                     </a>
                   </div>
@@ -328,7 +328,7 @@
       <!-- Subida de Foto -->
       <div class="photo-upload-section">
         <div class="photo-preview-container">
-          <img *ngIf="editForm.fotoUrl" [src]="serverUrl + editForm.fotoUrl" class="photo-preview" alt="Vista previa" />
+          <img *ngIf="editForm.fotoUrl" [src]="editForm.fotoUrl | archivoSeguro | async" class="photo-preview" alt="Vista previa" />
           <div *ngIf="!editForm.fotoUrl" class="photo-placeholder">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </div>

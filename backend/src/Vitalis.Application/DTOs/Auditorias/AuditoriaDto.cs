@@ -29,3 +29,19 @@ public class AuditoriaDto
     /// </summary>
     public bool ContenidoClinicoOculto { get; set; }
 }
+
+/// <summary>
+/// Una página del registro de auditoría. Con meses de uso el registro tiene
+/// miles de filas: devolverlo entero eran varios megas por pedido y una tabla
+/// imposible de recorrer. El filtrado y la paginación se hacen en la base.
+/// </summary>
+public class PaginaAuditoriaDto
+{
+    public List<AuditoriaDto> Items { get; set; } = new();
+    public int Total { get; set; }
+    public int Pagina { get; set; }
+    public int Tamanio { get; set; }
+
+    /// <summary>Tablas presentes en el registro, para el filtro de la pantalla.</summary>
+    public List<string> Tablas { get; set; } = new();
+}

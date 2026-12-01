@@ -1,3 +1,5 @@
+import { ArchivoSeguroPipe } from '../shared/archivo-seguro.pipe';
+import { ArchivosService } from '../services/archivos.service';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -24,12 +26,11 @@ import { environment } from '../../environments/environment';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-paciente-ficha',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ArchivoSeguroPipe],
   templateUrl: './paciente-ficha.html',
   styleUrl: './paciente-ficha.css'
 })
 export class PacienteFichaComponent implements OnInit {
-  serverUrl = environment.serverUrl;
   pacienteId: number = 0;
   paciente: Paciente | null = null;
   cargando: boolean = true;
@@ -56,6 +57,7 @@ export class PacienteFichaComponent implements OnInit {
   };
 
   constructor(
+    public archivos: ArchivosService,
     private ruta: ActivatedRoute,
     private router: Router,
     private pacienteService: PacienteService,

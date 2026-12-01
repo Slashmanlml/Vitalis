@@ -46,7 +46,7 @@ Funciona por dos decisiones que ya están tomadas en el proyecto:
 En tu notebook:
 
 ```powershell
-cd "C:\Users\Tito\Desktop\New project"
+cd "C:\Users\Tito\Proyectos\Vitalis\vitalis"
 docker compose up
 ipconfig
 ```
@@ -107,13 +107,13 @@ El truco es no depender de internet ni de esperar la compilación. Con todo
 funcionando en tu máquina:
 
 ```powershell
-cd "C:\Users\Tito\Desktop\New project"
-docker save newproject-api newproject-frontend postgres:16-alpine -o vitalis-imagenes.tar
+cd "C:\Users\Tito\Proyectos\Vitalis\vitalis"
+docker save vitalis-api vitalis-frontend postgres:16-alpine -o vitalis-imagenes.tar
 ```
 
 > Si `docker save` dice que no encuentra las imágenes, mirá cómo se llaman con
 > `docker images` y usá esos nombres. Docker las nombra según la carpeta del
-> proyecto.
+> proyecto (`vitalis`).
 
 Llevás en un pendrive el archivo `.tar` (cerca de 1 GB) y el `docker-compose.yml`.
 En la otra máquina, en la misma carpeta:
@@ -129,6 +129,7 @@ docker compose up
 
 ## Checklist de la semana previa
 
+- [ ] Crear `.env` a partir de `.env.example` con una `JWT_KEY` válida (sin `.env`, `docker compose up` frena a propósito) y probar `docker compose up --build`
 - [ ] Averiguar qué entradas tiene el proyector del aula
 - [ ] Probar la Opción A desde el celular, en tu casa
 - [ ] Probar la Opción A con el celular como punto de acceso
@@ -150,7 +151,7 @@ docker compose up
 
 Ningún jurado reprueba una tesis por un proyector. Si el día se pone en contra,
 la defensa se da igual: el trabajo está en el documento, en el repositorio y en
-la explicación que puedas dar. Tener 116 pruebas automáticas, un sistema que
+la explicación que puedas dar. Tener **273 pruebas automáticas en backend y 83 en frontend**, un sistema que
 levanta con un comando y un registro de auditoría de accesos a la historia
 clínica se sostiene aunque nadie vea la pantalla.
 
@@ -169,10 +170,10 @@ impresas, como último respaldo:
 
 | Rol | Usuario | Contraseña |
 |---|---|---|
-| Administrador | `admin@vitalis.local` | `Admin123!` |
-| Médica (Laura Martínez, Pediatría) | `lmartinez@vitalis.local` | `Medico123!` |
-| Recepcionista | `recepcion@vitalis.local` | `Recepcion123!` |
-| Facturación | `facturacion@vitalis.local` | `Facturacion123!` |
+| Administrador | `admin@vitalis-salud.com` | `Admin123!` |
+| Médica (Laura Martínez, Pediatría) | `medicos@vitalis-salud.com` | `Medico123!` |
+| Recepcionista | `recepcion@vitalis-salud.com` | `Recepcion123!` |
+| Facturación | `facturacion@vitalis-salud.com` | `Facturacion123!` |
 
 **Direcciones**
 

@@ -33,7 +33,7 @@ export class ErrorInterceptor implements HttpInterceptor {
         let mensaje = 'Error de conexión con el servidor';
 
         if (error.error instanceof ErrorEvent) {
-          mensaje = 'Error de red. Verifica tu conexión.';
+          mensaje = 'Error de red. Revisá tu conexión.';
         } else {
           if (typeof error.error === 'object' && error.error?.mensaje) {
             mensaje = error.error.mensaje;
@@ -44,15 +44,15 @@ export class ErrorInterceptor implements HttpInterceptor {
           } else if (error.status === 0) {
             mensaje = 'No se puede conectar al servidor';
           } else if (error.status === 401) {
-            mensaje = 'Sesión expirada. Inicia sesión nuevamente.';
+            mensaje = 'Tu sesión venció. Iniciá sesión de nuevo.';
             localStorage.removeItem('token');
             window.location.href = '/login';
           } else if (error.status === 403) {
-            mensaje = 'No tienes permisos para realizar esta acción';
+            mensaje = 'No tenés permiso para hacer esto';
           } else if (error.status === 404) {
-            mensaje = 'El recurso solicitado no fue encontrado';
+            mensaje = 'No se encontró lo que buscabas';
           } else if (error.status === 500) {
-            mensaje = 'Error interno del servidor';
+            mensaje = 'Hubo un error en el servidor. Probá de nuevo en un momento.';
           }
         }
 

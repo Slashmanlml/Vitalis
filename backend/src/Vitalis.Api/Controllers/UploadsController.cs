@@ -78,6 +78,47 @@ public class UploadsController : ControllerBase
         return Ok(new { url = relativeUrl });
     }
 
+    /// <summary>
+    /// Devuelve un archivo subido. Los adjuntos son estudios clínicos y fotos
+    /// de personas: antes se servían como archivos estáticos en /uploads y
+    /// cualquiera con el enlace podía abrirlos sin iniciar sesión. Ahora pasan
+    /// por acá, con el mismo control de acceso que el resto de la API.
+    /// </summary>
+    [HttpGet("{nombre}")]
+    public IActionResult Obtener(string nombre)
+    {
+        // Solo nombres generados por el sistema (GUID + extensión de imagen):
+        // nada de rutas, puntos dobles ni barras (recorrido de directorios).
+        var coincide = NombreDeArchivo.Match(nombre);
+        if (!coincide.Success) return NotFound();
+
+        var ruta = Path.Combine(CarpetaDeArchivos(), nombre);
+        if (!System.IO.File.Exists(ruta)) return NotFound();
+
+        var tipo = coincide.Groups[1].Value.ToLowerInvariant() switch
+        {
+            "png" => "image/png",
+            "webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+        // Como toda respuesta de /api, sale con "Cache-Control: no-store"
+        // (CabecerasSeguridadMiddleware): un estudio clínico no queda guardado
+        // en cachés intermedias.
+        return PhysicalFile(ruta, tipo);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex NombreDeArchivo = new(
+        @"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\.(jpg|jpeg|png|webp)$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private string CarpetaDeArchivos()
+    {
+        var webRoot = string.IsNullOrEmpty(_env.WebRootPath)
+            ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")
+            : _env.WebRootPath;
+        return Path.Combine(webRoot, "uploads");
+    }
+
     private static async Task<bool> TieneFirmaDeImagenAsync(IFormFile file, string extension)
     {
         var cabecera = new byte[12];

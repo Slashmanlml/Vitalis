@@ -31,7 +31,7 @@ dotnet run --project src/Vitalis.Api
 
 Al iniciar, la API aplica migraciones y crea roles + usuario admin.
 
-**Credenciales demo:** `admin@vitalis.local` / `Admin123!`
+**Credenciales demo:** `admin@vitalis-salud.com` / `Admin123!`
 
 ## 4. Frontend
 

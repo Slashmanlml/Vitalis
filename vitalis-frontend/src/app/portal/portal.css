@@ -224,6 +224,70 @@
   color: var(--text-muted);
 }
 
+/* Recetas e indicaciones: cada atención es una tarjeta dentro de la lista. */
+.atenciones {
+  list-style: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.atenciones > li {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-light);
+}
+
+.atenciones > li:first-child {
+  border-top: none;
+}
+
+.atencion-cabecera {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.atencion-texto,
+.atencion-nota {
+  margin-top: 10px;
+  white-space: pre-line;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.atencion-nota {
+  font-size: .85rem;
+  color: var(--text-secondary);
+}
+
+.medicamentos {
+  list-style: none;
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.medicamentos li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.medicamentos span {
+  font-size: .9rem;
+  color: var(--text-secondary);
+}
+
+.medicamentos small {
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+
 .estado {
   display: inline-flex;
   align-items: center;
@@ -318,4 +382,5 @@
   .siguiente-dia { font-size: 2.6rem; }
   .turnos li { grid-template-columns: 1fr auto; }
   .turnos .detalle { grid-column: 1 / -1; grid-row: 2; }
+  .atencion-cabecera { grid-template-columns: 1fr; gap: 4px; }
 }

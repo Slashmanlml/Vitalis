@@ -109,43 +109,37 @@ public static class PlantillasEmail
                 return (asunto, cuerpo);
             }
 
+            // Consultas y recetas: el correo AVISA, no muestra. Las indicaciones
+            // y los medicamentos son datos de salud (Ley 26.529 y Ley 25.326):
+            // un correo se reenvía, queda abierto en una compu compartida o lo
+            // lee otra persona en el celular. El contenido se ve en el portal,
+            // después de iniciar sesión.
             case EventoNotificacion.ResumenConsulta:
             {
-                string indicaciones = ObtenerDato(datos, "Indicaciones", "Seguir las pautas acordadas en consulta.");
-                string asunto = "Resumen de Atención Médica - Vitalis";
+                string asunto = "Tus indicaciones de la consulta ya están en el portal - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "Resumen de Consulta Médica",
+                    "Tu consulta quedó registrada",
                     "#0f766e",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Compartimos las indicaciones registradas por el profesional <strong>Dr/Dra. {WebUtility.HtmlEncode(profNombre)}</strong> en su atención médica del <strong>{WebUtility.HtmlEncode(fechaHora)}</strong>.</p>
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>El/la Dr/Dra. <strong>{WebUtility.HtmlEncode(profNombre)}</strong> registró tu consulta del <strong>{WebUtility.HtmlEncode(fechaHora)}</strong> y te dejó indicaciones.</p>
+                    {BotonPortal(datos, "Ver mis indicaciones")}
                     <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p><strong>Indicaciones y Recomendaciones:</strong></p>
-                    <div style='background: #f1f5f9; padding: 12px 16px; border-radius: 6px; font-style: italic; color: #334155;'>
-                        {WebUtility.HtmlEncode(indicaciones)}
-                    </div>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 12px; color: #64748b;'>Por razones de privacidad y confidencialidad médica, diagnósticos y estudios detallados se encuentran resguardados en su Historia Clínica Electrónica.</p>"
+                    <p style='font-size: 12px; color: #64748b;'>Por tu privacidad, los datos de salud no se envían por correo: los ves solo vos, en el portal, después de iniciar sesión.</p>"
                 );
                 return (asunto, cuerpo);
             }
 
             case EventoNotificacion.NuevaPrescripcion:
             {
-                string detalleMeds = ObtenerDato(datos, "DetalleMedicamentos", "");
-                string observaciones = ObtenerDato(datos, "Observaciones", "");
-                string obsHtml = string.IsNullOrWhiteSpace(observaciones) ? "" : $"<p><strong>Observaciones:</strong> {WebUtility.HtmlEncode(observaciones)}</p>";
-                string asunto = "Nueva Receta Médica Electrónica - Vitalis";
+                string asunto = "Tenés una receta nueva en el portal - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "Receta Médica Emitida",
+                    "Tenés una receta nueva",
                     "#0f766e",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>El profesional <strong>Dr/Dra. {WebUtility.HtmlEncode(profNombre)}</strong> ha emitido una orden de medicamentos para su tratamiento.</p>
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>El/la Dr/Dra. <strong>{WebUtility.HtmlEncode(profNombre)}</strong> te emitió una receta. Los medicamentos, las dosis y las indicaciones están en el portal.</p>
+                    {BotonPortal(datos, "Ver mi receta")}
                     <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p><strong>Medicamentos prescriptos:</strong></p>
-                    {detalleMeds}
-                    {obsHtml}
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Puede presentar esta constancia en farmacia o consultar el folio digital en su portal de paciente.</p>"
+                    <p style='font-size: 12px; color: #64748b;'>Por tu privacidad, los datos de salud no se envían por correo: los ves solo vos, en el portal, después de iniciar sesión.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -237,6 +231,19 @@ public static class PlantillasEmail
                 return (asunto, cuerpo);
             }
         }
+    }
+
+    /// <summary>Botón al portal del paciente (la dirección la agrega EmailService).</summary>
+    private static string BotonPortal(Dictionary<string, string> datos, string texto)
+    {
+        string url = ObtenerDato(datos, "UrlPortal", "");
+        if (string.IsNullOrWhiteSpace(url))
+            return "<p>Ingresá al portal de pacientes de Vitalis para verlas.</p>";
+
+        string urlHtml = WebUtility.HtmlEncode(url);
+        return $@"<p style='text-align:center; margin: 24px 0;'>
+                        <a href='{urlHtml}' style='background:#0f766e; color:#ffffff; padding:12px 22px; border-radius:6px; text-decoration:none; font-weight:700; display:inline-block;'>{WebUtility.HtmlEncode(texto)}</a>
+                    </p>";
     }
 
     private static string ObtenerDato(Dictionary<string, string> datos, string clave, string valorPorDefecto)

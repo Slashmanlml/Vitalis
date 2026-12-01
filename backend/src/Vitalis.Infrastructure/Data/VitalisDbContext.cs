@@ -343,6 +343,7 @@ public class VitalisDbContext(DbContextOptions<VitalisDbContext> options, IHttpC
             entity.ToTable("email_logs");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Destinatario).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Remitente).HasMaxLength(150);
             entity.Property(e => e.Asunto).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Cuerpo).IsRequired();
             entity.Property(e => e.FechaEnvio).IsRequired();
@@ -498,11 +499,19 @@ public class VitalisDbContext(DbContextOptions<VitalisDbContext> options, IHttpC
         await base.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Quién opera cuando todavía no hay sesión: en el login el pedido no trae
+    /// token, pero el que entra ya demostró ser quien dice. Sin esto, cada
+    /// ingreso quedaba en la auditoría como un cambio hecho por "sistema".
+    /// </summary>
+    public string? UsuarioOperacion { get; set; }
+
     private string ObtenerUsuarioActual()
     {
         var user = httpContextAccessor.HttpContext?.User;
         return user?.FindFirstValue(ClaimTypes.Email)
             ?? user?.FindFirstValue(JwtRegisteredClaimNames.Email)
+            ?? UsuarioOperacion
             ?? "sistema";
     }
 

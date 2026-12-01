@@ -6,6 +6,11 @@ public class EmailLog
 {
     public int Id { get; set; }
     public string Destinatario { get; set; } = string.Empty;
+
+    /// <summary>La casilla de la que salió (o iba a salir) el correo. Depende
+    /// del sector del evento: recepción, médicos o la casilla del sistema.
+    /// Null en los registros anteriores a que existiera este campo.</summary>
+    public string? Remitente { get; set; }
     public string Asunto { get; set; } = string.Empty;
     public string Cuerpo { get; set; } = string.Empty;
     public DateTime FechaEnvio { get; set; } = DateTime.UtcNow;

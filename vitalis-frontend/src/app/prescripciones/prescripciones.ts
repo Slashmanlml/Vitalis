@@ -135,7 +135,7 @@ export class PrescripcionesComponent implements OnInit, OnDestroy {
 
   abrirNuevaPrescripcion() {
     if (!this.selectedPacienteId) {
-      this.toastService.info('Seleccione un paciente primero');
+      this.toastService.info('Elegí un paciente primero');
       return;
     }
 
@@ -184,21 +184,21 @@ export class PrescripcionesComponent implements OnInit, OnDestroy {
 
   guardarPrescripcion() {
     if (!this.form.consultaMedicaId) {
-      this.toastService.error('Debe seleccionar una consulta médica asociada');
+      this.toastService.error('Elegí la consulta a la que corresponde la receta');
       return;
     }
     if (!this.form.profesionalId) {
-      this.toastService.error('Debe seleccionar el profesional emisor');
+      this.toastService.error('Elegí el profesional que la emite');
       return;
     }
     if (this.form.detalles.length === 0) {
-      this.toastService.error('Debe agregar al menos un medicamento');
+      this.toastService.error('Agregá al menos un medicamento');
       return;
     }
 
     for (const d of this.form.detalles) {
       if (!d.medicamentoId || !d.dosis || !d.frecuencia || !d.duracion) {
-        this.toastService.error('Complete todos los campos del medicamento (Dosis, Frecuencia y Duración)');
+        this.toastService.error('Completá dosis, frecuencia y duración de cada medicamento');
         return;
       }
     }

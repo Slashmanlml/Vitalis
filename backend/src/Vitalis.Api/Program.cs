@@ -32,7 +32,11 @@ Log.Logger = new LoggerConfiguration()
     // los problemas de base de datos, no la actividad normal.
     .MinimumLevel.Override(
         "Microsoft.EntityFrameworkCore.Database.Command",
-        esDesarrollo ? LogEventLevel.Information : LogEventLevel.Warning)
+        // Cada SQL en la consola tapaba lo importante (y en Windows hacía
+        // tardar minutos la primera carga de datos). Se activa a pedido con
+        // Logging:SqlDetallado = true.
+        esDesarrollo && builder.Configuration.GetValue("Logging:SqlDetallado", false)
+            ? LogEventLevel.Information : LogEventLevel.Warning)
     .WriteTo.Console()
     .WriteTo.File("Logs/log-.txt", rollingInterval: RollingInterval.Day)
     .CreateLogger();
@@ -247,8 +251,9 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-// Necesario para servir /uploads/* (imágenes subidas por UploadsController) desde wwwroot.
-app.UseStaticFiles();
+// Sin UseStaticFiles: lo único que había en wwwroot eran los adjuntos
+// (estudios clínicos y fotos), y servirlos como archivos estáticos dejaba
+// abrirlos sin sesión. Ahora se piden a GET /api/uploads/{nombre}, autenticado.
 
 app.Run();
 

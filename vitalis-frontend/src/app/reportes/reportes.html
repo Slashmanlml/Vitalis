@@ -54,13 +54,14 @@
           <span class="kpi-sub">{{ e.totalTurnos ? (e.confirmados / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
         </div>
         <div class="kpi">
-          <span class="kpi-label"><i class="punto p-pendiente"></i> Pendientes</span>
+          <span class="kpi-label"><i class="punto p-pendiente"></i> Sin confirmar</span>
           <span class="kpi-valor">{{ e.pendientes }}</span>
           <span class="kpi-sub">{{ e.totalTurnos ? (e.pendientes / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
         </div>
         <div class="kpi">
           <span class="kpi-label"><i class="punto p-atendido"></i> Atendidos</span>
           <span class="kpi-valor">{{ e.atendidos }}</span>
+          <span class="kpi-sub">{{ e.totalTurnos ? (e.atendidos / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
         </div>
         <div class="kpi">
           <span class="kpi-label"><i class="punto p-cancelado"></i> Cancelados</span>
@@ -193,7 +194,7 @@
         <label class="crece">
           <span>{{ dimension === 'profesional' ? 'Profesional' : dimension === 'paciente' ? 'Paciente' : 'Obra social' }}</span>
           <select [(ngModel)]="entidadId">
-            <option [ngValue]="0" disabled>Seleccione una opción</option>
+            <option [ngValue]="0" disabled>Elegí una opción</option>
             <option *ngFor="let e of entidades; trackBy: porId" [ngValue]="e.id">{{ e.nombre }}</option>
           </select>
         </label>

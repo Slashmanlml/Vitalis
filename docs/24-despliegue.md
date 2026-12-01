@@ -41,7 +41,7 @@ docker compose --profile tunel up --build
 ```
 
 En el log aparece un recuadro con la dirección. Abrila desde el celular con
-datos móviles (no el wifi de casa) y entrá con `admin@vitalis.local`. Se corta
+datos móviles (no el wifi de casa) y entrá con `admin@vitalis-salud.com`. Se corta
 con `Ctrl+C`. Mientras esté abierta, cualquiera con el enlace ve el sistema con
 los datos de prueba: no lo dejes prendido de más.
 

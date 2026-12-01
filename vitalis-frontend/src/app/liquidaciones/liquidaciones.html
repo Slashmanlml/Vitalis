@@ -23,7 +23,7 @@
       <tbody>
         <tr *ngFor="let l of filtered">
           <td><span class="cell-primary">{{ l.profesionalNombre }}</span></td>
-          <td>{{ l.periodoDesde | date:'dd/MM/yyyy' }} - {{ l.periodoHasta | date:'dd/MM/yyyy' }}</td>
+          <td>{{ l.periodoDesde | date:'dd/MM/yyyy':'UTC' }} al {{ l.periodoHasta | date:'dd/MM/yyyy':'UTC' }}</td>
           <td><span class="cell-price">$ {{ l.total | number:'1.2-2' }}</span></td>
           <td><span class="status-badge" [ngClass]="getEstadoClass(l.estado)">{{ l.estado }}</span></td>
           <td>{{ l.fechaCreacion | date:'dd/MM/yyyy' }}</td>
@@ -47,7 +47,7 @@
       <div class="form-group">
         <label>Profesional *</label>
         <select [(ngModel)]="form.profesionalId">
-          <option [ngValue]="0" disabled>Seleccione profesional</option>
+          <option [ngValue]="0" disabled>Elegí un profesional</option>
           <option *ngFor="let p of profesionales" [ngValue]="p.id">{{ p.nombre }} {{ p.apellido }}</option>
         </select>
       </div>

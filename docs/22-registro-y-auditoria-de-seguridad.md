@@ -37,7 +37,7 @@ Base de datos (migración `RegistroPacientesYSeguridad`): columnas nuevas en
 2. Levantar backend y frontend como siempre. La migración se aplica sola al arrancar.
 3. Entrar a `http://localhost:4200/registro` y crear una cuenta.
 4. Con `Notificaciones:ModoPrueba = true` el mail no sale: entrar como
-   `admin@vitalis.local`, ir a **Notificaciones**, abrir el correo
+   `admin@vitalis-salud.com`, ir a **Notificaciones**, abrir el correo
    "Confirmá tu correo..." y hacer clic en **Confirmar mi correo**.
 5. Volver al login con la cuenta nueva: entra directo al portal.
 6. Recuperación: en el login, **¿Te la olvidaste?** → escribir el correo →

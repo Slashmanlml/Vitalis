@@ -59,6 +59,39 @@
           </ul>
         </section>
 
+        <section class="bloque" id="mis-recetas" *ngIf="recetas.length > 0">
+          <h3>Mis recetas</h3>
+          <ul class="atenciones">
+            <li *ngFor="let r of recetas">
+              <div class="atencion-cabecera">
+                <span class="fecha">{{ r.fecha | date:'dd/MM/yyyy' }}</span>
+                <span class="detalle">{{ r.profesionalNombre }}<small>{{ r.especialidad }}</small></span>
+              </div>
+              <ul class="medicamentos">
+                <li *ngFor="let m of r.medicamentos">
+                  <strong>{{ m.nombre }}</strong>
+                  <span>{{ m.dosis }}, {{ m.frecuencia }}, durante {{ m.duracion }}</span>
+                  <small *ngIf="m.indicaciones">{{ m.indicaciones }}</small>
+                </li>
+              </ul>
+              <p class="atencion-nota" *ngIf="r.observaciones">{{ r.observaciones }}</p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="bloque" id="mis-indicaciones" *ngIf="indicaciones.length > 0">
+          <h3>Indicaciones de tus consultas</h3>
+          <ul class="atenciones">
+            <li *ngFor="let i of indicaciones">
+              <div class="atencion-cabecera">
+                <span class="fecha">{{ i.fecha | date:'dd/MM/yyyy' }}</span>
+                <span class="detalle">{{ i.profesionalNombre }}<small>{{ i.especialidad }}</small></span>
+              </div>
+              <p class="atencion-texto">{{ i.indicaciones }}</p>
+            </li>
+          </ul>
+        </section>
+
         <section class="bloque" *ngIf="anteriores.length > 0">
           <h3>Historial</h3>
           <ul class="turnos">
@@ -82,6 +115,7 @@
           <div><dt>Cobertura</dt><dd>{{ perfil.obraSocialNombre || 'Particular' }}<span *ngIf="perfil.numeroAfiliado" class="afiliado">Afiliado {{ perfil.numeroAfiliado }}</span></dd></div>
         </dl>
         <p class="nota">Si algún dato está mal, avisale a recepción en tu próxima visita.</p>
+        <p class="nota">Tus recetas e indicaciones se ven solo acá, con tu sesión iniciada: por privacidad, los correos solo te avisan que hay algo nuevo.</p>
       </aside>
     </div>
   </main>

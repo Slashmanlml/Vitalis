@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <h1>Turnos y agenda</h1>
-      <p>Administre la programación de citas médicas</p>
+      <p>Agenda de turnos de todos los profesionales</p>
     </div>
     <button class="btn-primary" (click)="abrirNuevo()">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -35,10 +35,18 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <input type="text" placeholder="Buscar por paciente o médico..." [(ngModel)]="searchTerm" (input)="aplicarFiltros()" />
     </div>
-    <select class="filter-select" [(ngModel)]="filtroEstado" (change)="aplicarFiltros()">
-      <option value="todos">Todos los turnos</option>
+    <select class="filter-select" [(ngModel)]="periodo" (change)="aplicarFiltros()" aria-label="Período">
+      <option value="proximos">Desde hoy</option>
+      <option value="hoy">Solo hoy</option>
+      <option value="anteriores">Anteriores</option>
+      <option value="todos">Todas las fechas</option>
+    </select>
+    <select class="filter-select" [(ngModel)]="filtroEstado" (change)="aplicarFiltros()" aria-label="Estado">
+      <option value="todos">Todos los estados</option>
       <option value="confirmados">Confirmados</option>
       <option value="pendientes">Pendientes</option>
+      <option value="atendidos">Atendidos</option>
+      <option value="cancelados">Cancelados</option>
     </select>
   </div>
 
@@ -55,7 +63,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let t of filteredTurnos">
+        <tr *ngFor="let t of turnosPagina">
           <td><span class="cell-primary">{{ t.pacienteNombre }}</span></td>
           <td *ngIf="userRol !== 'Medico'">{{ t.profesionalNombre }}</td>
           <td>{{ t.obraSocialNombre }}</td>
@@ -86,6 +94,7 @@
         </tr>
       </tbody>
     </table>
+    <app-paginador [total]="filteredTurnos.length" [pagina]="pagina" [tamanio]="tamanioPagina" (paginaChange)="irAPagina($event)"></app-paginador>
   </div>
 </div>
 
@@ -100,7 +109,7 @@
         <div class="form-group">
           <label>Paciente *</label>
           <select [(ngModel)]="form.pacienteId" (blur)="markFieldTouched('pacienteId')" [class.input-invalid]="isFieldInvalid('pacienteId')">
-            <option [ngValue]="0" disabled>Seleccione paciente</option>
+            <option [ngValue]="0" disabled>Elegí un paciente</option>
             <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.nombre }} {{ p.apellido }} ({{ p.dni }})</option>
           </select>
           <span class="error-message" *ngIf="isFieldInvalid('pacienteId')">{{ getFieldError('pacienteId') }}</span>
@@ -108,21 +117,21 @@
         <div class="form-group" *ngIf="userRol !== 'Medico'">
           <label>Médico *</label>
           <select [(ngModel)]="form.profesionalId" (blur)="markFieldTouched('profesionalId')" [class.input-invalid]="isFieldInvalid('profesionalId')">
-            <option [ngValue]="0" disabled>Seleccione médico</option>
+            <option [ngValue]="0" disabled>Elegí un médico</option>
             <option *ngFor="let prof of profesionales" [ngValue]="prof.id">{{ prof.nombre }} {{ prof.apellido }} - {{ prof.especialidadNombre }}</option>
           </select>
           <span class="error-message" *ngIf="isFieldInvalid('profesionalId')">{{ getFieldError('profesionalId') }}</span>
         </div>
         <div class="form-group" *ngIf="userRol === 'Medico'">
           <label>Médico *</label>
-          <input type="text" readonly class="form-control read-only" style="background: rgba(15, 23, 42, 0.4); color: #94a3b8; border: 1px dashed rgba(255,255,255,0.1); padding: 0.75rem 1rem; border-radius: 0.5rem; width: 100%; box-sizing: border-box;" value="Su Agenda Personal" />
+          <input type="text" readonly class="campo-fijo" value="Tu agenda personal" />
         </div>
       </div>
       <div class="form-row">
         <div class="form-group">
           <label>Obra social *</label>
           <select [(ngModel)]="form.obraSocialId" (blur)="markFieldTouched('obraSocialId')" [class.input-invalid]="isFieldInvalid('obraSocialId')">
-            <option [ngValue]="0" disabled>Seleccione obra social</option>
+            <option [ngValue]="0" disabled>Elegí la obra social</option>
             <option *ngFor="let os of obrasSociales" [ngValue]="os.id">{{ os.nombre }}</option>
           </select>
           <span class="error-message" *ngIf="isFieldInvalid('obraSocialId')">{{ getFieldError('obraSocialId') }}</span>

@@ -556,4 +556,136 @@ public class TurnoServiceTests
         var act = () => _service.EditarAsync(t.Id, Edicion(t, "Volando"));
         await act.Should().ThrowAsync<ValidationException>().WithMessage("*no es un estado*");
     }
+
+    // ---------------------------------------------------------------------
+    // Un medico no puede leer, editar ni borrar turnos de otro profesional.
+    // Antes el control solo existia en la lista (ObtenerTodosAsync); por id,
+    // editar y borrar no validaban pertenencia, asi que un medico podia operar
+    // sobre la agenda ajena conociendo el id.
+    // ---------------------------------------------------------------------
+
+    private async Task<int> CrearTurnoDeOtroProfesionalAsync()
+    {
+        _context.Profesionales.Add(new Profesional
+        {
+            Id = 2,
+            Nombre = "Laura",
+            Apellido = "Martinez",
+            Matricula = "MP-1002",
+            EspecialidadId = 1,
+            Activo = true
+        });
+        await _context.SaveChangesAsync();
+
+        var turno = await _service.CrearAsync(new CrearTurnoDto
+        {
+            PacienteId = 1,
+            ProfesionalId = 2,
+            ObraSocialId = 1,
+            FechaHora = ProximoHorarioLaboralValido()
+        });
+        return turno.Id;
+    }
+
+    [Fact]
+    public async Task ObtenerPorIdAsync_MedicoTurnoDeOtro_ThrowForbidden()
+    {
+        var id = await CrearTurnoDeOtroProfesionalAsync();
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var act = () => _service.ObtenerPorIdAsync(id);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task ObtenerPorIdAsync_MedicoTurnoPropio_Devuelve()
+    {
+        var id = await CrearTurnoDeOtroProfesionalAsync();
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 2;
+
+        var turno = await _service.ObtenerPorIdAsync(id);
+
+        turno.Should().NotBeNull();
+        turno!.ProfesionalId.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task EditarAsync_MedicoTurnoDeOtro_ThrowForbidden()
+    {
+        var id = await CrearTurnoDeOtroProfesionalAsync();
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var act = () => _service.EditarAsync(id, new EditarTurnoDto
+        {
+            PacienteId = 1,
+            ProfesionalId = 2,
+            ObraSocialId = 1,
+            FechaHora = ProximoHorarioLaboralValido(),
+            Estado = EstadosTurno.Solicitado
+        });
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task EliminarAsync_MedicoTurnoDeOtro_ThrowForbidden()
+    {
+        var id = await CrearTurnoDeOtroProfesionalAsync();
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var act = () => _service.EliminarAsync(id);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task CrearAsync_Medico_IgnoraProfesionalIdDelCuerpo()
+    {
+        // El medico 1 intenta agendar para el profesional 2 mandando otro id en
+        // el cuerpo. El turno debe quedar asignado al medico del token (1).
+        _context.Profesionales.Add(new Profesional
+        {
+            Id = 2,
+            Nombre = "Laura",
+            Apellido = "Martinez",
+            Matricula = "MP-1002",
+            EspecialidadId = 1,
+            Activo = true
+        });
+        await _context.SaveChangesAsync();
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var turno = await _service.CrearAsync(new CrearTurnoDto
+        {
+            PacienteId = 1,
+            ProfesionalId = 2,
+            ObraSocialId = 1,
+            FechaHora = ProximoHorarioLaboralValido()
+        });
+
+        turno.ProfesionalId.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CrearAsync_MedicoSinFichaProfesional_ThrowForbidden()
+    {
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = null;
+
+        var act = () => _service.CrearAsync(new CrearTurnoDto
+        {
+            PacienteId = 1,
+            ProfesionalId = 1,
+            ObraSocialId = 1,
+            FechaHora = ProximoHorarioLaboralValido()
+        });
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
 }

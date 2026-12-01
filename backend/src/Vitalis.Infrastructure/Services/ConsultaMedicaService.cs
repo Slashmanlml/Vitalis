@@ -158,10 +158,9 @@ public class ConsultaMedicaService : IConsultaMedicaService
                 {
                     ["PacienteNombre"] = $"{pac.Nombre} {pac.Apellido}",
                     ["ProfesionalNombre"] = prof != null ? $"{prof.Nombre} {prof.Apellido}" : "Médico Tratante",
-                    ["FechaHora"] = _reloj.AHoraDeLaClinica(consulta.Fecha).ToString("dd/MM/yyyy HH:mm"),
-                    ["Indicaciones"] = string.IsNullOrWhiteSpace(consulta.Indicaciones)
-                        ? "Seguir las pautas acordadas durante la consulta médica."
-                        : consulta.Indicaciones
+                    // Sin indicaciones ni diagnóstico: son datos de salud y no
+                    // viajan por correo. El paciente los ve en el portal.
+                    ["FechaHora"] = _reloj.AHoraDeLaClinica(consulta.Fecha).ToString("dd/MM/yyyy HH:mm")
                 }
             });
         }

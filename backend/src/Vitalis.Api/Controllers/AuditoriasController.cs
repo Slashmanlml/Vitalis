@@ -38,36 +38,78 @@ public class AuditoriasController : ControllerBase
         "alergias"
     };
 
+    /// <summary>
+    /// Registro de auditoría paginado y filtrado en la base. La lista no trae
+    /// el detalle de los cambios (el JSON de cada fila): se pide registro por
+    /// registro al abrirlo.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> ObtenerTodas()
+    public async Task<ActionResult<PaginaAuditoriaDto>> ObtenerPagina(
+        [FromQuery] string? texto = null,
+        [FromQuery] string? accion = null,
+        [FromQuery] string? tabla = null,
+        [FromQuery] DateTime? desde = null,
+        [FromQuery] DateTime? hasta = null,
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamanio = 50)
     {
-        var auditorias = await _context.Auditorias
-            .AsNoTracking()
-            .OrderByDescending(a => a.Fecha)
-            .ToListAsync();
+        pagina = Math.Max(1, pagina);
+        tamanio = Math.Clamp(tamanio, 10, 200);
 
-        var resultado = auditorias.Select(a =>
+        var query = _context.Auditorias.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(accion)) query = query.Where(a => a.Accion == accion);
+        if (!string.IsNullOrWhiteSpace(tabla)) query = query.Where(a => a.Tabla == tabla);
+        if (desde is DateTime d) query = query.Where(a => a.Fecha >= DateTime.SpecifyKind(d, DateTimeKind.Utc));
+        if (hasta is DateTime h) query = query.Where(a => a.Fecha < DateTime.SpecifyKind(h.Date.AddDays(1), DateTimeKind.Utc));
+        if (!string.IsNullOrWhiteSpace(texto))
         {
-            var esClinica = TablasClinicas.Contains(a.Tabla);
+            var t = texto.Trim().ToLower();
+            query = query.Where(a => (a.UsuarioEmail != null && a.UsuarioEmail.ToLower().Contains(t)) || a.ClavePrimaria == t);
+        }
 
-            return new AuditoriaDto
+        var total = await query.CountAsync();
+        var items = await query
+            .OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id)
+            .Skip((pagina - 1) * tamanio).Take(tamanio)
+            .Select(a => new AuditoriaDto
             {
                 Id = a.Id,
                 UsuarioEmail = a.UsuarioEmail,
                 Accion = a.Accion,
                 Tabla = a.Tabla,
                 ClavePrimaria = a.ClavePrimaria,
-                Fecha = a.Fecha,
+                Fecha = a.Fecha
+            })
+            .ToListAsync();
+        foreach (var i in items) i.ContenidoClinicoOculto = TablasClinicas.Contains(i.Tabla);
 
-                // La trazabilidad se conserva entera: se sigue viendo que tal
-                // usuario modificó tal registro de tal tabla en tal momento. Lo
-                // único que no se devuelve es el contenido.
-                ValoresAnteriores = esClinica ? null : a.ValoresAnteriores,
-                ValoresNuevos = esClinica ? null : a.ValoresNuevos,
-                ContenidoClinicoOculto = esClinica
-            };
+        var tablas = await _context.Auditorias.Select(a => a.Tabla).Distinct().OrderBy(x => x).ToListAsync();
+
+        return Ok(new PaginaAuditoriaDto { Items = items, Total = total, Pagina = pagina, Tamanio = tamanio, Tablas = tablas });
+    }
+
+    /// <summary>Un registro con el detalle de los cambios (salvo tablas clínicas).</summary>
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<AuditoriaDto>> ObtenerPorId(int id)
+    {
+        var a = await _context.Auditorias.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (a == null) return NotFound();
+
+        var esClinica = TablasClinicas.Contains(a.Tabla);
+        return Ok(new AuditoriaDto
+        {
+            Id = a.Id,
+            UsuarioEmail = a.UsuarioEmail,
+            Accion = a.Accion,
+            Tabla = a.Tabla,
+            ClavePrimaria = a.ClavePrimaria,
+            Fecha = a.Fecha,
+            // La trazabilidad se conserva entera: se sigue viendo que tal
+            // usuario modificó tal registro de tal tabla en tal momento. Lo
+            // único que no se devuelve es el contenido clínico.
+            ValoresAnteriores = esClinica ? null : a.ValoresAnteriores,
+            ValoresNuevos = esClinica ? null : a.ValoresNuevos,
+            ContenidoClinicoOculto = esClinica
         });
-
-        return Ok(resultado);
     }
 }

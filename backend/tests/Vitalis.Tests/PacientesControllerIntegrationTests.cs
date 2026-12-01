@@ -27,6 +27,8 @@ public class TestFactory : WebApplicationFactory<Program>
     /// </summary>
     public const string ClaveJwtDePrueba = "clave-de-pruebas-automaticas-solamente-0123456789";
 
+    private readonly string _nombreBase = "TestDb-" + Guid.NewGuid().ToString("N");
+
     public TestFactory()
     {
         // Variable de entorno además de UseSetting: Program.cs lee la clave
@@ -54,8 +56,12 @@ public class TestFactory : WebApplicationFactory<Program>
             {
                 services.Remove(descriptor);
             }
+            // Una base propia por fábrica: xUnit corre las clases de prueba en
+            // paralelo, y con un nombre fijo dos clases sembraban la misma
+            // base a la vez (usuarios y profesionales duplicados, pruebas que
+            // fallaban de a ratos según el orden).
             services.AddDbContext<VitalisDbContext>(options =>
-                options.UseInMemoryDatabase("TestDb"));
+                options.UseInMemoryDatabase(_nombreBase));
 
             services.AddControllers().AddApplicationPart(typeof(Program).Assembly);
         });
@@ -99,7 +105,7 @@ public class PacientesControllerIntegrationTests : IClassFixture<TestFactory>
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequestDto
         {
-            Email = "admin@vitalis.local",
+            Email = Vitalis.Infrastructure.Persistence.CorreosDemo.Administrador,
             Password = "Admin123!"
         });
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);

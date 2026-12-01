@@ -7,8 +7,68 @@ using Vitalis.Infrastructure.Data;
 
 namespace Vitalis.Infrastructure.Persistence;
 
+/// <summary>
+/// Las casillas del personal de la demostración. Son casillas reales del
+/// dominio del consultorio, una por sector, cada una con su propia contraseña
+/// en el servicio de correo: así cada sector recibe sus correos (por ejemplo,
+/// el enlace para recuperar la contraseña) y nadie lee los de otro.
+/// </summary>
+public static class CorreosDemo
+{
+    public const string Administrador = "admin@vitalis-salud.com";
+    public const string Medico = "medicos@vitalis-salud.com";
+    public const string Recepcion = "recepcion@vitalis-salud.com";
+    public const string Facturacion = "facturacion@vitalis-salud.com";
+
+    /// <summary>Las direcciones que usaba el personal antes (dominio de prueba
+    /// .local, sin casillas reales) y la casilla del sector que las reemplaza.</summary>
+    public static readonly IReadOnlyList<(string Anterior, string Nueva)> Anteriores =
+    [
+        ("admin@vitalis.local", Administrador),
+        ("lmartinez@vitalis.local", Medico),
+        ("recepcion@vitalis.local", Recepcion),
+        ("facturacion@vitalis.local", Facturacion),
+    ];
+}
+
+
 public static class DbSeeder
 {
+    /// <summary>
+    /// Una base creada antes de la sectorización tiene al personal con las
+    /// direcciones .local. Se les cambia el correo por la casilla de su
+    /// sector, sin tocar contraseñas, roles ni nada más: los datos cargados
+    /// se conservan. La ficha de la Dra. Martínez (profesional) también pasa a
+    /// la casilla de los médicos. Si la casilla nueva ya existe, no se toca.
+    /// </summary>
+    private static async Task PasarPersonalACasillasDelDominioAsync(
+        VitalisDbContext context, ILogger logger, CancellationToken cancellationToken)
+    {
+        var cambios = 0;
+        foreach (var (anterior, nueva) in CorreosDemo.Anteriores)
+        {
+            var usuario = await context.Usuarios.FirstOrDefaultAsync(u => u.Email == anterior, cancellationToken);
+            if (usuario != null && !await context.Usuarios.AnyAsync(u => u.Email == nueva, cancellationToken))
+            {
+                usuario.Email = nueva;
+                cambios++;
+            }
+
+            var profesional = await context.Profesionales.FirstOrDefaultAsync(p => p.Email == anterior, cancellationToken);
+            if (profesional != null)
+            {
+                profesional.Email = nueva;
+                cambios++;
+            }
+        }
+
+        if (cambios > 0)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Personal de demostración pasado a las casillas del dominio ({Cambios} cambios).", cambios);
+        }
+    }
+
     /// <param name="datosDemo">
     /// true: carga los usuarios de prueba con contraseñas conocidas y los datos
     /// de demostración (turnos, consultas, facturas). Solo para desarrollo y
@@ -69,15 +129,17 @@ public static class DbSeeder
         var facturacionRol = await context.Roles
             .FirstAsync(r => r.Nombre == Roles.Facturacion, cancellationToken);
 
+        await PasarPersonalACasillasDelDominioAsync(context, logger, cancellationToken);
+
         bool cambioUsuarios = false;
 
-        if (!await context.Usuarios.AnyAsync(u => u.Email == "admin@vitalis.local", cancellationToken))
+        if (!await context.Usuarios.AnyAsync(u => u.Email == CorreosDemo.Administrador, cancellationToken))
         {
             context.Usuarios.Add(new Usuario
             {
                 Nombre = "Admin",
                 Apellido = "Vitalis",
-                Email = "admin@vitalis.local",
+                Email = CorreosDemo.Administrador,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
                 RolId = adminRol.Id,
                 Activo = true,
@@ -86,13 +148,13 @@ public static class DbSeeder
             cambioUsuarios = true;
         }
 
-        if (!await context.Usuarios.AnyAsync(u => u.Email == "lmartinez@vitalis.local", cancellationToken))
+        if (!await context.Usuarios.AnyAsync(u => u.Email == CorreosDemo.Medico, cancellationToken))
         {
             context.Usuarios.Add(new Usuario
             {
                 Nombre = "Laura",
                 Apellido = "Martínez",
-                Email = "lmartinez@vitalis.local",
+                Email = CorreosDemo.Medico,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Medico123!"),
                 RolId = medicoRol.Id,
                 Activo = true,
@@ -101,13 +163,13 @@ public static class DbSeeder
             cambioUsuarios = true;
         }
 
-        if (!await context.Usuarios.AnyAsync(u => u.Email == "recepcion@vitalis.local", cancellationToken))
+        if (!await context.Usuarios.AnyAsync(u => u.Email == CorreosDemo.Recepcion, cancellationToken))
         {
             context.Usuarios.Add(new Usuario
             {
                 Nombre = "Recepción",
                 Apellido = "Vitalis",
-                Email = "recepcion@vitalis.local",
+                Email = CorreosDemo.Recepcion,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Recepcion123!"),
                 RolId = recepRol.Id,
                 Activo = true,
@@ -120,13 +182,13 @@ public static class DbSeeder
         // pantallas —Facturacion, Liquidaciones y Prestaciones— pero no habia
         // ninguna cuenta con ese rol: solo podia recorrerse como administrador,
         // de modo que la matriz de autorizacion no era demostrable por completo.
-        if (!await context.Usuarios.AnyAsync(u => u.Email == "facturacion@vitalis.local", cancellationToken))
+        if (!await context.Usuarios.AnyAsync(u => u.Email == CorreosDemo.Facturacion, cancellationToken))
         {
             context.Usuarios.Add(new Usuario
             {
                 Nombre = "Facturación",
                 Apellido = "Vitalis",
-                Email = "facturacion@vitalis.local",
+                Email = CorreosDemo.Facturacion,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Facturacion123!"),
                 RolId = facturacionRol.Id,
                 Activo = true,
@@ -142,8 +204,8 @@ public static class DbSeeder
         }
 
         // Vincular profesional Laura Martínez con su respectivo usuario si ya existen
-        var lauraDoc = await context.Profesionales.FirstOrDefaultAsync(p => p.Email == "lmartinez@vitalis.local", cancellationToken);
-        var lauraUsr = await context.Usuarios.FirstOrDefaultAsync(u => u.Email == "lmartinez@vitalis.local", cancellationToken);
+        var lauraDoc = await context.Profesionales.FirstOrDefaultAsync(p => p.Email == CorreosDemo.Medico, cancellationToken);
+        var lauraUsr = await context.Usuarios.FirstOrDefaultAsync(u => u.Email == CorreosDemo.Medico, cancellationToken);
         if (lauraDoc != null && lauraUsr != null && lauraDoc.UsuarioId != lauraUsr.Id)
         {
             lauraDoc.UsuarioId = lauraUsr.Id;
@@ -188,13 +250,13 @@ public static class DbSeeder
         if (!await context.Profesionales.AnyAsync(cancellationToken))
         {
             var especialidades = await context.Especialidades.ToListAsync(cancellationToken);
-            var admin = await context.Usuarios.FirstAsync(u => u.Email == "admin@vitalis.local", cancellationToken);
-            var lauraUser = await context.Usuarios.FirstAsync(u => u.Email == "lmartinez@vitalis.local", cancellationToken);
+            var admin = await context.Usuarios.FirstAsync(u => u.Email == CorreosDemo.Administrador, cancellationToken);
+            var lauraUser = await context.Usuarios.FirstAsync(u => u.Email == CorreosDemo.Medico, cancellationToken);
 
             var profesionales = new List<Profesional>
             {
                 new() { Nombre = "Alejandro", Apellido = "Gómez", Matricula = "MP-1001", Email = "agomez@vitalis.local", Telefono = "1123451001", EspecialidadId = especialidades.First(e => e.Nombre == "Cardiología").Id, UsuarioId = admin.Id, Activo = true },
-                new() { Nombre = "Laura", Apellido = "Martínez", Matricula = "MP-1002", Email = "lmartinez@vitalis.local", Telefono = "1123451002", EspecialidadId = especialidades.First(e => e.Nombre == "Pediatría").Id, UsuarioId = lauraUser.Id, Activo = true },
+                new() { Nombre = "Laura", Apellido = "Martínez", Matricula = "MP-1002", Email = CorreosDemo.Medico, Telefono = "1123451002", EspecialidadId = especialidades.First(e => e.Nombre == "Pediatría").Id, UsuarioId = lauraUser.Id, Activo = true },
                 new() { Nombre = "Carlos", Apellido = "Sánchez", Matricula = "MP-1003", Email = "csanchez@vitalis.local", Telefono = "1123451003", EspecialidadId = especialidades.First(e => e.Nombre == "Traumatología").Id, UsuarioId = admin.Id, Activo = true },
                 new() { Nombre = "Ana", Apellido = "Díaz", Matricula = "MP-1004", Email = "adiaz@vitalis.local", Telefono = "1123451004", EspecialidadId = especialidades.First(e => e.Nombre == "Clínica Médica").Id, UsuarioId = admin.Id, Activo = true },
                 new() { Nombre = "Roberto", Apellido = "Fernández", Matricula = "MP-1005", Email = "rfernandez@vitalis.local", Telefono = "1123451005", EspecialidadId = especialidades.First(e => e.Nombre == "Dermatología").Id, UsuarioId = admin.Id, Activo = true }
@@ -348,8 +410,15 @@ public static class DbSeeder
                 var profesional = profesionales[i % profesionales.Count];
                 int diaOffset = esAtendido ? -(30 - i * 2) : (i - 11);
                 var dia = hoy.AddDays(diaOffset);
-                var hora = new DateTime(dia.Year, dia.Month, dia.Day, 9 + (i % 8), (i % 4) * 15, 0);
-                hora = DateTime.SpecifyKind(hora, DateTimeKind.Utc);
+                // El consultorio no atiende los fines de semana.
+                while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                    dia = dia.AddDays(esAtendido ? -1 : 1);
+                // Hora de la clínica, convertida a UTC para guardarla. Antes se
+                // guardaba la hora local como si fuera UTC y los turnos se veían
+                // tres horas antes (a las 06:00).
+                var hora = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(
+                    new DateTime(dia.Year, dia.Month, dia.Day, 9 + (i % 8), (i % 4) * 15, 0, DateTimeKind.Unspecified),
+                    ObtenerZonaClinica(configuracion?["Clinica:ZonaHoraria"])), DateTimeKind.Utc);
 
                 var estado = esAtendido ? "Atendido" : (i == 14 ? "Solicitado" : "Confirmado");
                 var confirmado = estado != "Solicitado";
@@ -601,7 +670,7 @@ public static class DbSeeder
             // permite distinguir de la evidencia real emitida por el sistema.
             logs.Add(new EmailLog
             {
-                Destinatario = "admin@vitalis.local",
+                Destinatario = CorreosDemo.Administrador,
                 Asunto = "Prueba de plantilla - Vitalis",
                 Cuerpo = Cuerpo("Prueba de plantilla",
                                 "Envío generado manualmente para verificar el formato."),
@@ -671,20 +740,21 @@ public static class DbSeeder
             var hoy = DateTime.UtcNow.Date;
             var mañanaLunes = DateTime.SpecifyKind(hoy.AddDays(1).AddHours(8), DateTimeKind.Utc);
 
+            // Horas en UTC: 11 y 21 son las 8 y las 18 en Argentina (UTC-3).
             var bloqueos = new List<BloqueoAgenda>
             {
                 new()
                 {
                     ProfesionalId = porApellido("Gómez").Id,
-                    FechaHoraInicio = DateTime.SpecifyKind(hoy.AddDays(3).AddHours(8), DateTimeKind.Utc),
-                    FechaHoraFin = DateTime.SpecifyKind(hoy.AddDays(3).AddHours(18), DateTimeKind.Utc),
+                    FechaHoraInicio = DateTime.SpecifyKind(hoy.AddDays(3).AddHours(11), DateTimeKind.Utc),
+                    FechaHoraFin = DateTime.SpecifyKind(hoy.AddDays(3).AddHours(21), DateTimeKind.Utc),
                     Motivo = "Congreso de cardiología"
                 },
                 new()
                 {
                     ProfesionalId = porApellido("Fernández").Id,
-                    FechaHoraInicio = DateTime.SpecifyKind(hoy.AddDays(-15).AddHours(8), DateTimeKind.Utc),
-                    FechaHoraFin = DateTime.SpecifyKind(hoy.AddDays(-10).AddHours(18), DateTimeKind.Utc),
+                    FechaHoraInicio = DateTime.SpecifyKind(hoy.AddDays(-15).AddHours(11), DateTimeKind.Utc),
+                    FechaHoraFin = DateTime.SpecifyKind(hoy.AddDays(-10).AddHours(21), DateTimeKind.Utc),
                     Motivo = "Licencia médica"
                 }
             };
@@ -788,6 +858,10 @@ public static class DbSeeder
             logger.LogInformation("Liquidaciones iniciales creadas.");
         }
 
+        // Sobre PostgreSQL: meses de actividad del consultorio, al día (ver DemoConsultorio).
+        await DemoConsultorio.EjecutarAsync(context, logger, configuracion,
+            ObtenerZonaClinica(configuracion?["Clinica:ZonaHoraria"]), cancellationToken);
+
         await SembrarJornadaDeHoyAsync(context, logger, configuracion, cancellationToken);
     }
 
@@ -885,7 +959,7 @@ public static class DbSeeder
         logger.LogInformation("Jornada de demostración creada para hoy: {Cantidad} turnos.", turnos.Count);
     }
 
-    private static TimeZoneInfo ObtenerZonaClinica(string? id)
+    internal static TimeZoneInfo ObtenerZonaClinica(string? id)
     {
         try
         {

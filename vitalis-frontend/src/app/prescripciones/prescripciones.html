@@ -16,7 +16,7 @@
       <div class="selector-field">
         <label for="pacienteSelect">Seleccionar paciente:</label>
         <select id="pacienteSelect" class="form-control" [ngModel]="selectedPacienteId" (ngModelChange)="seleccionarPaciente($event)">
-          <option [value]="0">-- Seleccione un paciente --</option>
+          <option [value]="0">Elegí un paciente</option>
           <option *ngFor="let p of pacientes" [value]="p.id">
             {{ p.apellido }}, {{ p.nombre }} (DNI: {{ p.dni }})
           </option>
@@ -105,7 +105,7 @@
         <div class="form-group">
           <label>Consulta médica vinculada *</label>
           <select class="form-control" [(ngModel)]="form.consultaMedicaId" (change)="onConsultaChange()">
-            <option [value]="0">-- Seleccione la consulta médica --</option>
+            <option [value]="0">Elegí la consulta</option>
             <option *ngFor="let c of consultasPaciente" [value]="c.id">
               {{ c.fecha | date:'dd/MM/yyyy' }} - Motivo: {{ c.motivoConsulta }} (Dr. {{ c.profesionalNombre }})
             </option>
@@ -115,7 +115,7 @@
         <div class="form-group">
           <label>Profesional emisor *</label>
           <select class="form-control" [(ngModel)]="form.profesionalId">
-            <option [value]="0">-- Seleccione el profesional --</option>
+            <option [value]="0">Elegí el profesional</option>
             <option *ngFor="let pr of profesionales" [value]="pr.id">
               Dr/a. {{ pr.nombre }} {{ pr.apellido }} (Mat: {{ pr.matricula }})
             </option>
@@ -147,7 +147,7 @@
             <div class="form-group">
               <label>Medicamento *</label>
               <select class="form-control" [(ngModel)]="det.medicamentoId">
-                <option [value]="0" disabled>-- Seleccione un medicamento --</option>
+                <option [value]="0" disabled>Elegí un medicamento</option>
                 <option *ngFor="let m of medicamentos" [value]="m.id">
                   {{ m.nombre }} {{ m.presentacion ? '(' + m.presentacion + ')' : '' }}
                 </option>

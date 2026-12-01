@@ -78,4 +78,62 @@ public class PortalPacienteServiceTests
         var pedir = () => _service.ObtenerMisTurnosAsync();
         await pedir.Should().ThrowAsync<NotFoundException>();
     }
+
+    // Indicaciones y recetas: lo que antes viajaba por correo y ahora se ve acá.
+
+    private async Task SembrarAtencionesAsync()
+    {
+        _context.Medicamentos.Add(new Medicamento { Id = 1, Nombre = "Amoxicilina 500 mg" });
+        _context.ConsultasMedicas.AddRange(
+            new ConsultaMedica { Id = 1, PacienteId = 100, ProfesionalId = 1, TurnoId = 2, Fecha = DateTime.UtcNow.AddDays(-5), MotivoConsulta = "Control", Diagnostico = "Dato reservado", Indicaciones = "Reposo 48 horas" },
+            new ConsultaMedica { Id = 2, PacienteId = 100, ProfesionalId = 1, TurnoId = 1, Fecha = DateTime.UtcNow.AddDays(-1), MotivoConsulta = "Control", Indicaciones = null },
+            new ConsultaMedica { Id = 3, PacienteId = 101, ProfesionalId = 1, TurnoId = 3, Fecha = DateTime.UtcNow, MotivoConsulta = "Control", Indicaciones = "Indicación de OTRO paciente" });
+        _context.Prescripciones.AddRange(
+            new Prescripcion
+            {
+                Id = 1, ConsultaMedicaId = 1, PacienteId = 100, ProfesionalId = 1, Fecha = DateTime.UtcNow.AddDays(-5), Observaciones = "Con comida",
+                Detalles = { new PrescripcionDetalle { MedicamentoId = 1, Dosis = "1 comprimido", Frecuencia = "cada 8 h", Duracion = "7 días" } }
+            },
+            new Prescripcion { Id = 2, ConsultaMedicaId = 3, PacienteId = 101, ProfesionalId = 1, Fecha = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Mis_indicaciones_trae_solo_las_propias_y_sin_el_diagnostico()
+    {
+        await SembrarAtencionesAsync();
+
+        var indicaciones = (await _service.ObtenerMisIndicacionesAsync()).ToList();
+
+        indicaciones.Should().ContainSingle("la consulta sin indicaciones no se muestra y la del otro paciente tampoco");
+        indicaciones[0].Indicaciones.Should().Be("Reposo 48 horas");
+        indicaciones[0].ProfesionalNombre.Should().Be("Laura Martínez");
+        indicaciones[0].Especialidad.Should().Be("Cardiología");
+        typeof(Vitalis.Application.DTOs.Portal.MiIndicacionDto).GetProperty("Diagnostico")
+            .Should().BeNull("el diagnóstico queda en la historia clínica, no en el portal");
+    }
+
+    [Fact]
+    public async Task Mis_recetas_trae_solo_las_propias_con_sus_medicamentos()
+    {
+        await SembrarAtencionesAsync();
+
+        var recetas = (await _service.ObtenerMisRecetasAsync()).ToList();
+
+        recetas.Select(r => r.Id).Should().BeEquivalentTo(new[] { 1 });
+        recetas[0].Observaciones.Should().Be("Con comida");
+        recetas[0].Medicamentos.Should().ContainSingle();
+        recetas[0].Medicamentos[0].Nombre.Should().Be("Amoxicilina 500 mg");
+        recetas[0].Medicamentos[0].Frecuencia.Should().Be("cada 8 h");
+    }
+
+    [Fact]
+    public async Task Otro_paciente_ve_solo_su_receta()
+    {
+        await SembrarAtencionesAsync();
+        _usuarioActual.UsuarioId = 11;
+
+        (await _service.ObtenerMisRecetasAsync()).Select(r => r.Id).Should().BeEquivalentTo(new[] { 2 });
+        (await _service.ObtenerMisIndicacionesAsync()).Single().Indicaciones.Should().Be("Indicación de OTRO paciente");
+    }
 }

@@ -103,7 +103,7 @@ public class RegistroYPortalIntegrationTests : IClassFixture<TestFactory>
     public async Task El_personal_no_entra_al_portal()
     {
         var client = _factory.CreateClient();
-        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequestDto { Email = "admin@vitalis.local", Password = "Admin123!" });
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequestDto { Email = Vitalis.Infrastructure.Persistence.CorreosDemo.Administrador, Password = "Admin123!" });
         var sesion = await login.Content.ReadFromJsonAsync<LoginResponseDto>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sesion!.Token);
 

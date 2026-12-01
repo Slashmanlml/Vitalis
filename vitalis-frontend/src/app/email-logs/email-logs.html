@@ -2,12 +2,12 @@
   <!-- Header -->
   <div class="view-header page-header">
     <div class="header-title">
-      <h1>Notificaciones</h1>
-      <p>Los correos que el sistema envió o simuló a los pacientes, con su estado de entrega.</p>
+      <h1>Notificaciones<span class="sector-titulo" *ngIf="sectorPropio"> · {{ nombreSector(sectorPropio) }}</span></h1>
+      <p>{{ descripcion }}</p>
     </div>
 
     <div class="header-actions">
-      <button class="btn-primary" (click)="abrirModalSimulacion()">
+      <button class="btn-primary" *ngIf="esAdmin" (click)="abrirModalSimulacion()">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         Simular notificación
       </button>
@@ -28,8 +28,8 @@
     <div class="filters-group">
       <select class="filter-select" [(ngModel)]="filtroOrigen" (change)="aplicarFiltro()">
         <option value="">Origen: todos</option>
-        <option value="Sistema">Origen: sistema</option>
-        <option value="Simulado">Origen: simulado</option>
+        <option value="Sistema">Automáticos</option>
+        <option value="Simulado">Pruebas simuladas</option>
       </select>
 
       <select class="filter-select" [(ngModel)]="filtroEstado" (change)="aplicarFiltro()">
@@ -39,9 +39,14 @@
         <option value="Simulado">Estado: simulado</option>
       </select>
 
-      <select class="filter-select" [(ngModel)]="filtroEvento" (change)="aplicarFiltro()">
+      <select class="filter-select" *ngIf="esAdmin" [(ngModel)]="filtroSector" (change)="aplicarFiltro()" aria-label="Filtrar por sector">
+        <option value="">Sector: todos</option>
+        <option *ngFor="let s of sectores" [value]="s">Sector: {{ nombreSector(s) }}</option>
+      </select>
+
+      <select class="filter-select" [(ngModel)]="filtroEvento" (change)="aplicarFiltro()" aria-label="Filtrar por tipo de correo">
         <option value="">Evento: todos</option>
-        <option *ngFor="let t of tiposNotificacion" [value]="t.valor">{{ t.label }}</option>
+        <option *ngFor="let t of eventosDisponibles" [value]="t.valor">{{ t.label }}</option>
       </select>
     </div>
 
@@ -62,9 +67,10 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
     </div>
     <h3>No se encontraron notificaciones</h3>
-    <p *ngIf="emails.length === 0">Aún no se han emitido notificaciones en el sistema. Puedes realizar una simulación de prueba o agendar un turno para ver el flujo en acción.</p>
+    <p *ngIf="emails.length === 0 && esAdmin">Aún no se emitieron notificaciones. Podés simular una o agendar un turno para ver el flujo en acción.</p>
+    <p *ngIf="emails.length === 0 && !esAdmin">Todavía no hay correos de tu sector.</p>
     <p *ngIf="emails.length > 0">No hay registros que coincidan con los filtros seleccionados.</p>
-    <button class="btn-primary" style="margin: 16px auto 0;" (click)="abrirModalSimulacion()" *ngIf="emails.length === 0">
+    <button class="btn-primary" style="margin: 16px auto 0;" (click)="abrirModalSimulacion()" *ngIf="emails.length === 0 && esAdmin">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
       Emitir notificación de prueba
     </button>
@@ -82,7 +88,7 @@
       <div class="email-list">
         <div
           class="email-item"
-          *ngFor="let mail of filteredEmails"
+          *ngFor="let mail of emailsPagina"
           [class.active]="selectedEmail?.id === mail.id"
           [class.item-fallido]="mail.estado === 'Fallido'"
           (click)="seleccionarEmail(mail)">
@@ -96,9 +102,10 @@
             </div>
             <div class="email-subject">{{ mail.asunto }}</div>
             <div class="email-tags">
+              <span class="badge-tag tag-sector" *ngIf="esAdmin && mail.sector">{{ nombreSector(mail.sector) }}</span>
               <span class="badge-tag tag-evento">{{ getEventoLabel(mail.evento) }}</span>
               <span class="badge-tag" [class.tag-origen-sistema]="mail.origen === 'Sistema'" [class.tag-origen-simulado]="mail.origen === 'Simulado'">
-                {{ mail.origen }}
+                {{ mail.origen === 'Sistema' ? 'Automático' : 'Prueba' }}
               </span>
               <span class="badge-tag" 
                 [class.tag-estado-enviado]="mail.estado === 'Enviado'" 
@@ -108,11 +115,12 @@
               </span>
             </div>
           </div>
-          <button class="btn-delete-item" *ngIf="mail.origen === 'Simulado'" title="Eliminar prueba simulada" (click)="eliminarLog(mail, $event)">
+          <button class="btn-delete-item" *ngIf="esAdmin && mail.origen === 'Simulado'" title="Eliminar prueba simulada" (click)="eliminarLog(mail, $event)">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           </button>
         </div>
       </div>
+      <app-paginador [total]="filteredEmails.length" [pagina]="pagina" [tamanio]="tamanioPagina" (paginaChange)="irAPagina($event)"></app-paginador>
     </div>
 
     <!-- Right panel: email viewer -->
@@ -121,7 +129,7 @@
         <div class="empty-viewer-icon">
           <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
         </div>
-        <p>Seleccione una notificación de la lista para ver su auditoría y plantilla HTML</p>
+        <p>Elegí un correo de la lista para ver su contenido y su registro</p>
       </div>
 
       <div class="email-details animate-fade-in" *ngIf="selectedEmail">
@@ -130,13 +138,19 @@
           <div class="header-main">
             <div class="header-top-badges">
               <span class="badge-origen" [class.badge-sistema]="selectedEmail.origen === 'Sistema'" [class.badge-simulado]="selectedEmail.origen === 'Simulado'">
-                {{ selectedEmail.origen }}
+                {{ selectedEmail.origen === 'Sistema' ? 'Automático' : 'Prueba' }}
               </span>
+              <span class="badge-evento" *ngIf="selectedEmail.sector">Sector: {{ nombreSector(selectedEmail.sector) }}</span>
               <span class="badge-evento">{{ getEventoLabel(selectedEmail.evento) }}</span>
               <span class="badge-turno" *ngIf="selectedEmail.turnoId">Turno #{{ selectedEmail.turnoId }}</span>
             </div>
             <h2 class="viewer-subject">{{ selectedEmail.asunto }}</h2>
             <div class="header-meta-row">
+              <div class="header-field">
+                <span class="field-label">De:</span>
+                <span class="field-value" *ngIf="selectedEmail.remitente">{{ selectedEmail.remitente }}</span>
+                <span class="field-value sin-dato" *ngIf="!selectedEmail.remitente">no registrado (correo anterior a la sectorización)</span>
+              </div>
               <div class="header-field">
                 <span class="field-label">Destinatario:</span>
                 <span class="field-value to-email">{{ selectedEmail.destinatario }}</span>
@@ -167,13 +181,14 @@
           <div class="error-banner-content">
             <strong>Fallo en la entrega SMTP:</strong>
             <p>{{ selectedEmail.mensajeError || 'No se pudo contactar al servidor SMTP configurado.' }}</p>
-            <span class="error-hint">Verifique las credenciales SMTP en los secretos de la aplicación o compruebe la conectividad saliente.</span>
+            <span class="error-hint">Revisá las credenciales SMTP en los secretos de la aplicación y la conexión saliente.</span>
           </div>
         </div>
 
         <!-- Email body render -->
         <div class="email-body-container">
-          <div class="email-body-html" [innerHTML]="selectedEmail.cuerpo"></div>
+          <div class="email-body-html" *ngIf="cuerpoSeleccionado !== null" [innerHTML]="cuerpoSeleccionado"></div>
+          <p class="cargando-cuerpo" *ngIf="cuerpoSeleccionado === null && cargandoCuerpo">Cargando el correo…</p>
         </div>
       </div>
     </div>
@@ -192,7 +207,7 @@
       <div class="form-group">
         <label>Plantilla / tipo de evento *</label>
         <select class="form-control" [(ngModel)]="simulacionForm.tipoNotificacion">
-          <option *ngFor="let t of tiposNotificacion" [value]="t.valor">{{ t.label }}</option>
+          <option *ngFor="let t of tiposNotificacion" [value]="t.valor">{{ nombreSector(t.sector) }} · {{ t.label }}</option>
         </select>
       </div>
 

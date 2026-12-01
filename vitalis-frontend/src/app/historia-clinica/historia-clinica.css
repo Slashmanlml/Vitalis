@@ -116,3 +116,36 @@
   .modal-footer { flex-direction: column-reverse; }
   .modal-footer button { width: 100%; justify-content: center; }
 }
+
+.campo-fijo {
+  width: 100%; box-sizing: border-box; padding: 0.6rem 0.8rem;
+  border: 1px dashed var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-secondary); font-weight: 500;
+}
+.aviso-turnos { display: block; margin-top: 0.3rem; color: var(--color-warning); font-size: 0.8rem; }
+.enlace-adjunto { color: var(--color-primary); font-weight: 600; text-decoration: underline; }
+
+.hoy { margin-top: 0; }
+.hoy-ayuda { font-size: 12px; color: var(--text-muted); }
+.hoy-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.hoy-item {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-primary); font: inherit; text-align: left;
+  cursor: pointer; transition: var(--transition-fast);
+}
+.hoy-item:hover { border-color: var(--color-primary); background: var(--color-primary-bg); }
+.hoy-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hoy-hora { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-primary); }
+.hoy-nombre { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-estado {
+  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);
+}
+.hoy-estado[data-estado="Atendido"] { background: var(--success-bg); color: var(--color-success); border-color: transparent; }
+.hoy-estado[data-estado="En Espera"] { background: var(--warning-bg); color: var(--color-warning); border-color: transparent; }
+.hoy-estado[data-estado="En Atencion"] { background: var(--info-bg); color: var(--color-info); border-color: transparent; }
+.hoy-vacio { margin: 0; color: var(--text-muted); font-size: 14px; }
+
+.print-actions { display: flex; justify-content: flex-end; }
+.print-actions .btn-secondary { display: inline-flex; align-items: center; gap: 8px; }

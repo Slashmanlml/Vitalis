@@ -1,3 +1,4 @@
+import { PaginadorComponent, paginar } from '../shared/paginador';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +18,7 @@ import { PrintService } from '../services/print.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-facturacion',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PaginadorComponent],
   templateUrl: './facturacion.html',
   styleUrls: ['./facturacion.css']
 })
@@ -65,15 +66,30 @@ export class FacturacionComponent implements OnInit {
     });
   }
 
-  get filteredFacturas() {
-    if (this.filtroEstado === 'todas') return this.facturas;
-    return this.facturas.filter(f => f.estado === this.filtroEstado);
+  filteredFacturas: Factura[] = [];
+  facturasPagina: Factura[] = [];
+  busqueda = '';
+  pagina = 1;
+  readonly tamanioPagina = 20;
+
+  aplicarFiltro() {
+    const texto = this.busqueda.trim().toLowerCase();
+    this.filteredFacturas = this.facturas.filter(f =>
+      (this.filtroEstado === 'todas' || f.estado === this.filtroEstado) &&
+      (!texto || f.pacienteNombre.toLowerCase().includes(texto) || String(f.id) === texto));
+    this.irAPagina(1);
+  }
+
+  irAPagina(p: number) {
+    this.pagina = p;
+    this.facturasPagina = paginar(this.filteredFacturas, p, this.tamanioPagina);
+    this.cdr.detectChanges();
   }
 
   cargarFacturas() {
     this.facturaService.obtenerTodas().subscribe(d => {
       this.facturas = d;
-      this.cdr.detectChanges();
+      this.aplicarFiltro();
     });
   }
 

@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <h1>Pacientes</h1>
-      <p>Administre los registros clínicos de los pacientes</p>
+      <p>Fichero de pacientes del consultorio</p>
     </div>
     <button class="btn-primary" (click)="abrirNuevo()">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -43,10 +43,10 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let p of filteredPacientes" (click)="verFicha(p)" class="clickable-row" [class.row-inactivo]="!p.activo">
+        <tr *ngFor="let p of pacientesPagina" (click)="verFicha(p)" class="clickable-row" [class.row-inactivo]="!p.activo">
           <td>
             <div class="patient-name-cell">
-              <img *ngIf="p.fotoUrl" [src]="serverUrl + p.fotoUrl" class="patient-avatar-table" />
+              <img *ngIf="p.fotoUrl" [src]="p.fotoUrl | archivoSeguro | async" class="patient-avatar-table" />
               <div *ngIf="!p.fotoUrl" class="patient-avatar-table-placeholder">
                 {{ p.nombre.charAt(0) }}{{ p.apellido.charAt(0) }}
               </div>
@@ -83,6 +83,7 @@
         </tr>
       </tbody>
     </table>
+    <app-paginador [total]="filteredPacientes.length" [pagina]="pagina" [tamanio]="tamanioPagina" (paginaChange)="irAPagina($event)"></app-paginador>
   </div>
 </div>
 
@@ -96,7 +97,7 @@
     <div class="modal-body">
       <div class="photo-upload-section">
         <div class="photo-preview-container">
-          <img *ngIf="form.fotoUrl" [src]="serverUrl + form.fotoUrl" class="photo-preview" />
+          <img *ngIf="form.fotoUrl" [src]="form.fotoUrl | archivoSeguro | async" class="photo-preview" />
           <div *ngIf="!form.fotoUrl" class="photo-placeholder">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </div>

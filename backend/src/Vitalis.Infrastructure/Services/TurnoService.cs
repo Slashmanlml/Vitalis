@@ -75,7 +75,7 @@ public class TurnoService : ITurnoService
         // una desreferencia nula en tiempo de ejecucion. Antes esto materializaba
         // el turno y hacia turno.Paciente.Nombre: si alguien quitaba un Include,
         // reventaba recien en produccion.
-        return await _context.Turnos
+        var turno = await _context.Turnos
             .Where(t => t.Id == id)
             .Select(t => new TurnoDto
             {
@@ -91,6 +91,67 @@ public class TurnoService : ITurnoService
                 Estado = t.Estado
             })
             .FirstOrDefaultAsync();
+
+        if (turno is null)
+        {
+            return null;
+        }
+
+        // Ver un turno ajeno es el mismo agujero que editarlo: un medico no debe
+        // poder abrir por id la ficha de un turno de otro profesional.
+        await VerificarQuePuedeOperarSobreAsync(turno.ProfesionalId);
+
+        return turno;
+    }
+
+    /// <summary>
+    /// Un medico solo puede ver y modificar sus propios turnos. Para el resto de
+    /// los roles (administrador, recepcion) no se restringe. Es el mismo control
+    /// que ya aplican las consultas y prescripciones: la identidad del que opera
+    /// sale del token, no del cuerpo del pedido.
+    /// </summary>
+    private async Task VerificarQuePuedeOperarSobreAsync(int profesionalDelTurnoId)
+    {
+        if (!_usuarioActual.EsMedico)
+        {
+            return;
+        }
+
+        var miProfesionalId = await _usuarioActual.ObtenerProfesionalIdAsync();
+
+        if (miProfesionalId is null)
+        {
+            throw new ForbiddenException(
+                "Su usuario no esta vinculado a una ficha profesional, por lo que no puede operar sobre turnos.");
+        }
+
+        if (miProfesionalId != profesionalDelTurnoId)
+        {
+            throw new ForbiddenException(
+                "El turno pertenece a otro profesional. Solo el medico asignado puede operar sobre el.");
+        }
+    }
+
+    /// <summary>
+    /// Profesional con el que se va a crear el turno. Para un medico es siempre
+    /// el suyo, aunque el cuerpo del pedido mande otro id.
+    /// </summary>
+    private async Task<int> ResolverProfesionalParaAgendarAsync(int profesionalIdDelCuerpo)
+    {
+        if (!_usuarioActual.EsMedico)
+        {
+            return profesionalIdDelCuerpo;
+        }
+
+        var miProfesionalId = await _usuarioActual.ObtenerProfesionalIdAsync();
+
+        if (miProfesionalId is null)
+        {
+            throw new ForbiddenException(
+                "Su usuario no esta vinculado a una ficha profesional, por lo que no puede agendar turnos.");
+        }
+
+        return miProfesionalId.Value;
     }
 
     private async Task ValidarLógicaComplejaTurnoAsync(int pacienteId, int profesionalId, DateTime fechaHora, int? idExcluido = null)
@@ -168,6 +229,11 @@ public class TurnoService : ITurnoService
         // rechaza DateTimeKind.Unspecified tanto en parámetros de consulta como al guardar.
         var fechaHoraUtc = DateTime.SpecifyKind(dto.FechaHora, DateTimeKind.Utc);
 
+        // Un medico solo agenda turnos para si mismo: el ProfesionalId que venga
+        // en el cuerpo se ignora. El dato que identifica a quien opera sale del
+        // token, nunca del pedido.
+        dto.ProfesionalId = await ResolverProfesionalParaAgendarAsync(dto.ProfesionalId);
+
         await ValidarLógicaComplejaTurnoAsync(dto.PacienteId, dto.ProfesionalId, fechaHoraUtc);
 
         var turno = new Turno
@@ -210,6 +276,14 @@ public class TurnoService : ITurnoService
     {
         var turno = await _context.Turnos.FindAsync(id);
         if (turno == null) return null;
+
+        // Un medico solo edita sus propios turnos; y si intenta reasignarlo a
+        // otro profesional desde el cuerpo, se ignora.
+        await VerificarQuePuedeOperarSobreAsync(turno.ProfesionalId);
+        if (_usuarioActual.EsMedico)
+        {
+            dto.ProfesionalId = (await _usuarioActual.ObtenerProfesionalIdAsync())!.Value;
+        }
 
         var fechaHoraUtc = DateTime.SpecifyKind(dto.FechaHora, DateTimeKind.Utc);
 
@@ -299,6 +373,8 @@ public class TurnoService : ITurnoService
     {
         var turno = await _context.Turnos.FindAsync(id);
         if (turno == null) return false;
+
+        await VerificarQuePuedeOperarSobreAsync(turno.ProfesionalId);
 
         var pac = await _context.Pacientes.FindAsync(turno.PacienteId);
         var prof = await _context.Profesionales.FindAsync(turno.ProfesionalId);

@@ -1,3 +1,5 @@
+import { ArchivoSeguroPipe } from '../shared/archivo-seguro.pipe';
+import { PaginadorComponent, paginar } from '../shared/paginador';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
@@ -17,14 +19,16 @@ import { environment } from '../../environments/environment';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-pacientes',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [CommonModule, RouterModule, FormsModule, PaginadorComponent, ArchivoSeguroPipe],
   templateUrl: './pacientes.html',
   styleUrls: ['./pacientes.css']
 })
 export class PacientesComponent implements OnInit {
-  serverUrl = environment.serverUrl;
   pacientes: Paciente[] = [];
   filteredPacientes: Paciente[] = [];
+  pacientesPagina: Paciente[] = [];
+  pagina = 1;
+  readonly tamanioPagina = 15;
   obrasSociales: ObraSocial[] = [];
   searchTerm: string = '';
   filtroEstado: 'activos' | 'inactivos' | 'todos' = 'activos';
@@ -78,6 +82,16 @@ export class PacientesComponent implements OnInit {
     } else {
       this.filteredPacientes = this.pacientes;
     }
+    // Orden alfabético por apellido, como un fichero.
+    this.filteredPacientes = [...this.filteredPacientes].sort((a, b) =>
+      `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, 'es'));
+    this.irAPagina(1);
+  }
+
+  irAPagina(p: number) {
+    this.pagina = p;
+    this.pacientesPagina = paginar(this.filteredPacientes, p, this.tamanioPagina);
+    this.cdr.detectChanges();
   }
 
   cargarObrasSociales() {

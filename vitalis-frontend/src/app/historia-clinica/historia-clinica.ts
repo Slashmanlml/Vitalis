@@ -1,3 +1,5 @@
+import { ArchivoSeguroPipe } from '../shared/archivo-seguro.pipe';
+import { ArchivosService } from '../services/archivos.service';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,14 +23,15 @@ import { environment } from '../../environments/environment';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-historia-clinica',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ArchivoSeguroPipe],
   templateUrl: './historia-clinica.html',
   styleUrls: ['./historia-clinica.css']
 })
 export class HistoriaClinicaComponent implements OnInit, OnDestroy {
-  serverUrl = environment.serverUrl;
   pacientes: Paciente[] = [];
   selectedPacienteId: number = 0;
+  /** Atajo para el médico: los pacientes de su agenda de hoy. */
+  turnosDeHoy: Turno[] = [];
   selectedPaciente: Paciente | null = null;
 
   consultas: ConsultaMedica[] = [];
@@ -53,6 +56,7 @@ export class HistoriaClinicaComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(
+    public archivos: ArchivosService,
     private consultaService: ConsultaMedicaService,
     private pacienteService: PacienteService,
     private turnoService: TurnoService,
@@ -68,8 +72,13 @@ export class HistoriaClinicaComponent implements OnInit, OnDestroy {
       pacientes: this.pacienteService.obtenerTodos(),
       turnos: this.turnoService.obtenerTodos()
     }).pipe(takeUntil(this.destroy$)).subscribe(({ pacientes, turnos }) => {
-      this.pacientes = pacientes;
+      this.pacientes = [...pacientes].sort((a, b) =>
+        `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, 'es'));
       this.todosTurnos = turnos;
+      const hoy = new Date().toDateString();
+      this.turnosDeHoy = turnos
+        .filter(t => new Date(t.fechaHora).toDateString() === hoy && t.estado !== 'Cancelado')
+        .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
 
       this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
         if (params['pacienteId']) {
@@ -165,11 +174,11 @@ export class HistoriaClinicaComponent implements OnInit, OnDestroy {
 
   guardarConsulta() {
     if (!this.selectedPacienteId || this.selectedPacienteId === 0) {
-      this.toastService.error('Debe seleccionar un paciente primero');
+      this.toastService.error('Elegí un paciente primero');
       return;
     }
     if (!this.consultaForm.turnoId || this.consultaForm.turnoId === 0) {
-      this.toastService.error('Debe seleccionar un turno para registrar la consulta');
+      this.toastService.error('Elegí el turno de la consulta');
       return;
     }
     if (!this.consultaForm.motivoConsulta || this.consultaForm.motivoConsulta.trim() === '') {

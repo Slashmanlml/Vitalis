@@ -53,3 +53,9 @@
   .modal-footer { flex-direction: column-reverse; }
   .modal-footer button { width: 100%; justify-content: center; }
 }
+
+.campo-fijo {
+  width: 100%; box-sizing: border-box; padding: 0.6rem 0.8rem;
+  border: 1px dashed var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-secondary); font-weight: 500;
+}

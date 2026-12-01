@@ -1,6 +1,8 @@
 # Estado actual del sistema
 
-Este documento describe el sistema **tal como está implementado hoy**, a diferencia de
+> **Nota (noviembre 2026):** Este documento recoge la primera ronda de revisión técnica (agosto 2026). Para el estado de cierre actualizado previo a la defensa —con **273 pruebas en backend, 83 en frontend, 22 controladores, Portal de Pacientes, correos sectorizados (`@vitalis-salud.com`), `DemoConsultorio` y CI en GitHub Actions**— ver [26-cierre-para-la-defensa.md](26-cierre-para-la-defensa.md).
+
+Este documento describe el sistema **tal como estaba implementado tras la primera ronda de hardening**, a diferencia de
 [05-backlog-mvp.md](05-backlog-mvp.md), que refleja el plan original de trabajo. Se
 actualizó después de una revisión técnica completa y una ronda de correcciones de
 seguridad y de datos, verificadas contra PostgreSQL real (no solo con tests en memoria).

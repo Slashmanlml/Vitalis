@@ -9,6 +9,12 @@ export class PrintService {
     const win = window.open('', '_blank');
     if (!win) return;
 
+    // El titulo suele incluir el nombre del paciente. Se escapa antes de
+    // insertarlo en el documento: document.write interpreta HTML, y un nombre
+    // como "<img src=x onerror=...>" se ejecutaria en una ventana del mismo
+    // origen. La CSP de nginx ayuda, pero no reemplaza el escape.
+    const tituloSeguro = this.escaparHtml(titulo);
+
     const estilos = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
       .map(s => s.outerHTML).join('\n');
 
@@ -16,7 +22,7 @@ export class PrintService {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>${titulo}</title>
+        <title>${tituloSeguro}</title>
         ${estilos}
         <style>
           /* Esta ventana hereda las hojas de estilo de la aplicacion, incluida la
@@ -50,7 +56,7 @@ export class PrintService {
       </head>
       <body>
         <div class="print-header">
-          <h1>${titulo}</h1>
+          <h1>${tituloSeguro}</h1>
           <p>Vitalis - Sistema de Gestión Médica</p>
         </div>
         ${el.innerHTML}
@@ -62,5 +68,14 @@ export class PrintService {
       </html>
     `);
     win.document.close();
+  }
+
+  private escaparHtml(texto: string): string {
+    return texto
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }

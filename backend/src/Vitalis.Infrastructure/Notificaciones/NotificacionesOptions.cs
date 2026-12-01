@@ -1,3 +1,5 @@
+using Vitalis.Domain.Constants;
+
 namespace Vitalis.Infrastructure.Notificaciones;
 
 public class NotificacionesOptions
@@ -24,4 +26,32 @@ public class NotificacionesOptions
     public string RedirigirSoloDominios { get; set; } = string.Empty;
     public int HorasAntesDelRecordatorio { get; set; } = 24;
     public int MinutosEntreBarridos { get; set; } = 30;
+
+    /// <summary>
+    /// La casilla de cada sector (ver <see cref="SectorCorreo"/>). Los avisos
+    /// de turnos salen de recepción, los de consultas y recetas de los
+    /// médicos: si el paciente responde, le llega a quien corresponde. Un
+    /// sector sin casilla configurada usa el remitente general
+    /// (<see cref="RemitenteEmail"/>), así que nada se rompe mientras no se
+    /// configuren. En appsettings o user-secrets:
+    /// Notificaciones:Remitentes:Recepcion:Email = recepcion@vitalis-salud.com
+    /// </summary>
+    public Dictionary<string, RemitenteSector> Remitentes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Nombre y casilla de los que sale un correo del sector dado.</summary>
+    public (string Nombre, string Email) RemitenteDe(string sector)
+    {
+        if (Remitentes.TryGetValue(sector, out var propio) && !string.IsNullOrWhiteSpace(propio.Email))
+        {
+            var nombre = string.IsNullOrWhiteSpace(propio.Nombre) ? RemitenteNombre : propio.Nombre;
+            return (nombre, propio.Email.Trim());
+        }
+        return (RemitenteNombre, RemitenteEmail);
+    }
+}
+
+public class RemitenteSector
+{
+    public string Email { get; set; } = string.Empty;
+    public string Nombre { get; set; } = string.Empty;
 }

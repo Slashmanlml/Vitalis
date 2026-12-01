@@ -1,10 +1,30 @@
+import { PaginadorComponent, paginar } from '../shared/paginador';
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { EmailService, EmailLog, SimularEmailDto } from '../services/email.service';
+import { EmailService, EmailLog, SimularEmailDto, SectorCorreo } from '../services/email.service';
 import { PacienteService } from '../services/paciente.service';
 import { ToastService } from '../services/toast.service';
 import { Paciente } from '../models/paciente.model';
+import { decodeToken, obtenerRolUsuario } from '../utils/jwt.util';
+
+interface TipoNotificacion {
+  valor: string;
+  label: string;
+  sector: SectorCorreo;
+}
+
+/** El sector cuyos correos ve cada rol. El Administrador ve todos. */
+const SECTOR_DEL_ROL: Record<string, SectorCorreo> = {
+  Recepcionista: 'Recepcion',
+  Medico: 'Medicos'
+};
+
+const NOMBRE_SECTOR: Record<SectorCorreo, string> = {
+  Sistema: 'Cuenta y seguridad',
+  Recepcion: 'Recepción',
+  Medicos: 'Médicos'
+};
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -13,7 +33,7 @@ import { Paciente } from '../models/paciente.model';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-email-logs',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PaginadorComponent],
   templateUrl: './email-logs.html',
   styleUrls: ['./email-logs.css']
 })
@@ -21,17 +41,27 @@ export class EmailLogsComponent implements OnInit {
   emails: EmailLog[] = [];
   filteredEmails: EmailLog[] = [];
   selectedEmail: EmailLog | null = null;
+  /** HTML del correo elegido: se pide aparte, la lista no lo trae. */
+  cuerpoSeleccionado: string | null = null;
+  cargandoCuerpo = false;
+  emailsPagina: EmailLog[] = [];
+  pagina = 1;
+  readonly tamanioPagina = 30;
   pacientes: Paciente[] = [];
 
   cargando = false;
   simulando = false;
   showSimularModal = false;
 
+  /** Rol del token. Decide qué se muestra; lo que se puede VER lo decide el backend. */
+  rol = '';
+
   // Filtros
   filtroTexto = '';
   filtroOrigen = '';
   filtroEstado = '';
   filtroEvento = '';
+  filtroSector = '';
 
   simulacionForm: SimularEmailDto = {
     destinatario: '',
@@ -40,17 +70,23 @@ export class EmailLogsComponent implements OnInit {
     cuerpo: ''
   };
 
-  tiposNotificacion = [
-    { valor: 'TurnoCreado', label: 'Reserva de Turno Registrada' },
-    { valor: 'TurnoConfirmado', label: 'Turno Confirmado Oficialmente' },
-    { valor: 'RecordatorioTurno', label: 'Recordatorio Automático (24hs antes)' },
-    { valor: 'TurnoReprogramado', label: 'Aviso de Reprogramación de Turno' },
-    { valor: 'TurnoCancelado', label: 'Aviso de Cancelación de Turno' },
-    { valor: 'ResumenConsulta', label: 'Resumen de Consulta Médica' },
-    { valor: 'NuevaPrescripcion', label: 'Emisión de Receta Médica Electrónica' },
-    { valor: 'BienvenidaPaciente', label: 'Bienvenida / Alta de Paciente en Portal' },
-    { valor: 'Personalizado', label: 'Notificación Libre / Personalizada' }
+  /** Todos los correos que manda Vitalis, con el sector al que pertenecen. */
+  tiposNotificacion: TipoNotificacion[] = [
+    { valor: 'TurnoCreado', label: 'Reserva de turno', sector: 'Recepcion' },
+    { valor: 'TurnoConfirmado', label: 'Turno confirmado', sector: 'Recepcion' },
+    { valor: 'RecordatorioTurno', label: 'Recordatorio (24 h antes)', sector: 'Recepcion' },
+    { valor: 'TurnoReprogramado', label: 'Turno reprogramado', sector: 'Recepcion' },
+    { valor: 'TurnoCancelado', label: 'Turno cancelado', sector: 'Recepcion' },
+    { valor: 'ResumenConsulta', label: 'Aviso de consulta registrada', sector: 'Medicos' },
+    { valor: 'NuevaPrescripcion', label: 'Aviso de receta nueva', sector: 'Medicos' },
+    { valor: 'ConfirmacionEmail', label: 'Confirmación de correo', sector: 'Sistema' },
+    { valor: 'BienvenidaPaciente', label: 'Bienvenida al portal', sector: 'Sistema' },
+    { valor: 'RecuperarPassword', label: 'Recuperar contraseña', sector: 'Sistema' },
+    { valor: 'PasswordCambiada', label: 'Contraseña cambiada', sector: 'Sistema' },
+    { valor: 'Personalizado', label: 'Notificación manual', sector: 'Sistema' }
   ];
+
+  sectores: SectorCorreo[] = ['Recepcion', 'Medicos', 'Sistema'];
 
   constructor(
     private emailService: EmailService,
@@ -59,8 +95,41 @@ export class EmailLogsComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    const claims = decodeToken(localStorage.getItem('token') ?? '');
+    this.rol = claims ? obtenerRolUsuario(claims) : '';
     this.cargarEmails();
-    this.cargarPacientes();
+    // La lista de pacientes solo sirve para simular, y simular es del Administrador.
+    if (this.esAdmin) this.cargarPacientes();
+  }
+
+  get esAdmin(): boolean {
+    return this.rol === 'Administrador';
+  }
+
+  /** Sector propio del rol; null para el Administrador, que ve todos. */
+  get sectorPropio(): SectorCorreo | null {
+    return SECTOR_DEL_ROL[this.rol] ?? null;
+  }
+
+  get descripcion(): string {
+    switch (this.sectorPropio) {
+      case 'Recepcion':
+        return 'Los correos de turnos que el sistema envió a los pacientes. Salen de la casilla de recepción.';
+      case 'Medicos':
+        return 'Los avisos de consultas y recetas de tus pacientes. Salen de la casilla de los médicos y no llevan datos de salud.';
+      default:
+        return 'Todos los correos del sistema, por sector: turnos (recepción), consultas y recetas (médicos), y cuenta y seguridad.';
+    }
+  }
+
+  /** Los tipos de correo que tiene sentido filtrar con este rol. */
+  get eventosDisponibles(): TipoNotificacion[] {
+    const sector = this.sectorPropio;
+    return sector ? this.tiposNotificacion.filter(t => t.sector === sector) : this.tiposNotificacion;
+  }
+
+  nombreSector(sector?: SectorCorreo | string | null): string {
+    return sector ? NOMBRE_SECTOR[sector as SectorCorreo] ?? sector : '';
   }
 
   cargarEmails() {
@@ -74,15 +143,14 @@ export class EmailLogsComponent implements OnInit {
         this.emails = data || [];
         this.aplicarFiltro();
         if (this.filteredEmails.length > 0 && (!this.selectedEmail || !this.filteredEmails.some(e => e.id === this.selectedEmail?.id))) {
-          this.selectedEmail = this.filteredEmails[0];
+          this.seleccionar(this.filteredEmails[0]);
         } else if (this.filteredEmails.length === 0) {
-          this.selectedEmail = null;
+          this.seleccionar(null);
         }
         this.cargando = false;
       },
-      error: (err) => {
-        console.error('Error al obtener notificaciones:', err);
-        this.toastService.error('Error al cargar notificaciones');
+      // El interceptor ya muestra el error; acá solo se corta la carga.
+      error: () => {
         this.cargando = false;
       }
     });
@@ -115,6 +183,10 @@ export class EmailLogsComponent implements OnInit {
       resultado = resultado.filter(e => e.evento === this.filtroEvento);
     }
 
+    if (this.filtroSector) {
+      resultado = resultado.filter(e => e.sector === this.filtroSector);
+    }
+
     if (this.filtroTexto.trim()) {
       const q = this.filtroTexto.toLowerCase();
       resultado = resultado.filter(e =>
@@ -125,14 +197,40 @@ export class EmailLogsComponent implements OnInit {
     }
 
     this.filteredEmails = resultado;
+    this.irAPagina(1);
 
     if (this.selectedEmail && !this.filteredEmails.some(e => e.id === this.selectedEmail?.id)) {
-      this.selectedEmail = this.filteredEmails.length > 0 ? this.filteredEmails[0] : null;
+      this.seleccionar(this.filteredEmails.length > 0 ? this.filteredEmails[0] : null);
     }
   }
 
   seleccionarEmail(email: EmailLog) {
+    this.seleccionar(email);
+  }
+
+  /** Elige un correo y pide su contenido (solo si cambió). */
+  seleccionar(email: EmailLog | null) {
+    if (email?.id === this.selectedEmail?.id && this.cuerpoSeleccionado !== null) return;
     this.selectedEmail = email;
+    this.cuerpoSeleccionado = null;
+    if (!email) return;
+    this.cargandoCuerpo = true;
+    this.emailService.obtenerUno(email.id).subscribe({
+      next: (detalle) => {
+        if (this.selectedEmail?.id !== detalle.id) return;
+        this.cuerpoSeleccionado = detalle.cuerpo ?? '';
+        this.cargandoCuerpo = false;
+      },
+      error: (err) => {
+        this.cargandoCuerpo = false;
+        console.error('Error al abrir el correo', err);
+      }
+    });
+  }
+
+  irAPagina(p: number) {
+    this.pagina = p;
+    this.emailsPagina = paginar(this.filteredEmails, p, this.tamanioPagina);
   }
 
   abrirModalSimulacion() {
@@ -156,7 +254,7 @@ export class EmailLogsComponent implements OnInit {
 
   enviarSimulacion() {
     if (!this.simulacionForm.destinatario) {
-      this.toastService.error('Debe ingresar un email destinatario');
+      this.toastService.error('Escribí el correo del destinatario');
       return;
     }
 
@@ -166,14 +264,17 @@ export class EmailLogsComponent implements OnInit {
         this.toastService.success(`Notificación simulada para ${logCreado.destinatario}`);
         this.simulando = false;
         this.showSimularModal = false;
-        this.emails.unshift(logCreado);
+        // La simulación devuelve el registro tal cual; el sector se completa acá.
+        const conSector: EmailLog = {
+          ...logCreado,
+          sector: this.tiposNotificacion.find(t => t.valor === logCreado.evento)?.sector ?? 'Sistema'
+        };
+        this.emails.unshift(conSector);
         this.aplicarFiltro();
-        this.selectedEmail = logCreado;
+        this.seleccionar(conSector);
       },
-      error: (err) => {
+      error: () => {
         this.simulando = false;
-        console.error('Error al simular notificación:', err);
-        this.toastService.error('Error al emitir notificación simulada');
       }
     });
   }
@@ -185,7 +286,7 @@ export class EmailLogsComponent implements OnInit {
       return;
     }
 
-    if (!confirm('¿Desea eliminar este registro de prueba simulada?')) return;
+    if (!confirm('¿Eliminás este correo de prueba?')) return;
 
     this.emailService.eliminar(email.id).subscribe({
       next: () => {
@@ -193,28 +294,14 @@ export class EmailLogsComponent implements OnInit {
         this.emails = this.emails.filter(e => e.id !== email.id);
         this.aplicarFiltro();
         if (this.selectedEmail?.id === email.id) {
-          this.selectedEmail = this.filteredEmails.length > 0 ? this.filteredEmails[0] : null;
+          this.seleccionar(this.filteredEmails.length > 0 ? this.filteredEmails[0] : null);
         }
       },
-      error: (err) => {
-        console.error('Error al eliminar log:', err);
-        this.toastService.error(err?.error?.message || 'Error al eliminar registro');
-      }
+      error: () => {}
     });
   }
 
   getEventoLabel(evento: string): string {
-    const mapa: { [key: string]: string } = {
-      'TurnoCreado': 'Reserva de Turno',
-      'TurnoConfirmado': 'Turno Confirmado',
-      'TurnoReprogramado': 'Turno Reprogramado',
-      'TurnoCancelado': 'Cancelación de Turno',
-      'RecordatorioTurno': 'Recordatorio (24hs)',
-      'ResumenConsulta': 'Resumen de Atención',
-      'NuevaPrescripcion': 'Receta Médica',
-      'BienvenidaPaciente': 'Bienvenida al Portal',
-      'Personalizado': 'Notificación Manual'
-    };
-    return mapa[evento] || evento || 'Notificación';
+    return this.tiposNotificacion.find(t => t.valor === evento)?.label ?? (evento || 'Notificación');
   }
 }

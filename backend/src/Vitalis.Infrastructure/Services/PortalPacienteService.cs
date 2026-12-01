@@ -58,6 +58,53 @@ public class PortalPacienteService : IPortalPacienteService
             .ToListAsync(ct);
     }
 
+    public async Task<IEnumerable<MiIndicacionDto>> ObtenerMisIndicacionesAsync(CancellationToken ct = default)
+    {
+        var pacienteId = await ResolverMiPacienteIdAsync(ct);
+
+        // Solo las consultas con indicaciones: es lo que el paciente tiene que
+        // seguir. Motivo, diagnóstico y evolución quedan en la historia clínica.
+        return await _context.ConsultasMedicas
+            .AsNoTracking()
+            .Where(c => c.PacienteId == pacienteId && c.Indicaciones != null && c.Indicaciones != "")
+            .OrderByDescending(c => c.Fecha)
+            .Select(c => new MiIndicacionDto
+            {
+                Fecha = c.Fecha,
+                ProfesionalNombre = c.Profesional.Nombre + " " + c.Profesional.Apellido,
+                Especialidad = c.Profesional.Especialidad != null ? c.Profesional.Especialidad.Nombre : "",
+                Indicaciones = c.Indicaciones!
+            })
+            .ToListAsync(ct);
+    }
+
+    public async Task<IEnumerable<MiRecetaDto>> ObtenerMisRecetasAsync(CancellationToken ct = default)
+    {
+        var pacienteId = await ResolverMiPacienteIdAsync(ct);
+
+        return await _context.Prescripciones
+            .AsNoTracking()
+            .Where(p => p.PacienteId == pacienteId)
+            .OrderByDescending(p => p.Fecha)
+            .Select(p => new MiRecetaDto
+            {
+                Id = p.Id,
+                Fecha = p.Fecha,
+                ProfesionalNombre = p.Profesional.Nombre + " " + p.Profesional.Apellido,
+                Especialidad = p.Profesional.Especialidad != null ? p.Profesional.Especialidad.Nombre : "",
+                Observaciones = p.Observaciones,
+                Medicamentos = p.Detalles.Select(d => new MiMedicamentoRecetadoDto
+                {
+                    Nombre = d.Medicamento.Nombre,
+                    Dosis = d.Dosis,
+                    Frecuencia = d.Frecuencia,
+                    Duracion = d.Duracion,
+                    Indicaciones = d.Indicaciones
+                }).ToList()
+            })
+            .ToListAsync(ct);
+    }
+
     /// <summary>Usuario del token → su ficha. Nunca se acepta un id del cliente.</summary>
     private async Task<int> ResolverMiPacienteIdAsync(CancellationToken ct)
     {

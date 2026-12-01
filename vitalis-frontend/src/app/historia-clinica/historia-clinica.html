@@ -7,16 +7,33 @@
   </div>
 
   <div class="patient-selector">
-    <label>Seleccionar paciente:</label>
-    <select [(ngModel)]="selectedPacienteId" (change)="seleccionarPaciente(selectedPacienteId)">
-      <option [ngValue]="0">-- Seleccione un paciente --</option>
-      <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.nombre }} {{ p.apellido }} ({{ p.dni }})</option>
+    <label for="hc-paciente">Paciente:</label>
+    <select id="hc-paciente" [(ngModel)]="selectedPacienteId" (change)="seleccionarPaciente(selectedPacienteId)">
+      <option [ngValue]="0">Elegí un paciente</option>
+      <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.apellido }}, {{ p.nombre }} · DNI {{ p.dni }}</option>
     </select>
   </div>
 
+  <section class="hc-card hoy" *ngIf="selectedPacienteId === 0">
+    <div class="section-header">
+      <h2>Pacientes de hoy</h2>
+      <span class="hoy-ayuda">Tocá uno para abrir su historia clínica</span>
+    </div>
+    <div class="hoy-lista" *ngIf="turnosDeHoy.length > 0">
+      <button type="button" class="hoy-item" *ngFor="let t of turnosDeHoy" (click)="seleccionarPaciente(t.pacienteId)">
+        <span class="hoy-hora">{{ t.fechaHora | date:'HH:mm' }}</span>
+        <span class="hoy-nombre">{{ t.pacienteNombre }}</span>
+        <span class="hoy-estado" [attr.data-estado]="t.estado">{{ t.estado === 'Solicitado' ? 'Pendiente' : t.estado === 'En Atencion' ? 'En atención' : t.estado }}</span>
+      </button>
+    </div>
+    <p class="hoy-vacio" *ngIf="turnosDeHoy.length === 0">
+      Hoy no tenés turnos. Elegí un paciente en la lista de arriba para ver su historia clínica.
+    </p>
+  </section>
+
   <ng-container *ngIf="selectedPacienteId > 0">
     <div class="print-actions no-print" *ngIf="consultas.length > 0 || antecedentes.length > 0 || alergias.length > 0">
-      <button class="btn-outline" (click)="imprimirHistoria()">
+      <button class="btn-secondary btn-sm" (click)="imprimirHistoria()">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         Imprimir historia
       </button>
@@ -60,8 +77,8 @@
                 <div class="tl-field" *ngIf="c.estudioAdjuntoUrl">
                   <label>Estudio clínico adjunto</label>
                   <div class="clinical-attachment-view">
-                    <a [href]="serverUrl + c.estudioAdjuntoUrl" target="_blank" class="attachment-link">
-                      <img [src]="serverUrl + c.estudioAdjuntoUrl" class="attachment-thumbnail" />
+                    <a href="#" (click)="$event.preventDefault(); archivos.abrir(c.estudioAdjuntoUrl)" class="attachment-link">
+                      <img [src]="c.estudioAdjuntoUrl | archivoSeguro | async" class="attachment-thumbnail" />
                       <span class="attachment-link-label">Ver estudio ampliado</span>
                     </a>
                   </div>
@@ -122,17 +139,17 @@
       <div class="form-row">
         <div class="form-group">
           <label>Turno *</label>
-          <select [(ngModel)]="consultaForm.turnoId" (change)="onTurnoChange()" required style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 6px;">
-            <option [ngValue]="0" disabled>Seleccione turno</option>
+          <select [(ngModel)]="consultaForm.turnoId" (change)="onTurnoChange()" required>
+            <option [ngValue]="0" disabled>Elegí el turno</option>
             <option *ngFor="let t of turnosDisponibles" [ngValue]="t.id">{{ t.fechaHora | date:'dd/MM HH:mm' }} - {{ t.profesionalNombre }}</option>
           </select>
-          <small class="form-text text-muted" *ngIf="turnosDisponibles.length === 0" style="color: #ea580c; display: block; margin-top: 0.25rem;">
-            No hay turnos hoy/pasados para este paciente pendientes de atención.
+          <small class="aviso-turnos" *ngIf="turnosDisponibles.length === 0">
+            Este paciente no tiene turnos de hoy o anteriores pendientes de atención.
           </small>
         </div>
         <div class="form-group">
           <label>Profesional *</label>
-          <input type="text" [value]="getProfesionalNombrePorTurno(consultaForm.turnoId)" readonly class="form-control" placeholder="Seleccione un turno primero" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 6px; background-color: #f3f4f6; color: #4b5563; font-weight: 500;" />
+          <input type="text" [value]="getProfesionalNombrePorTurno(consultaForm.turnoId)" readonly class="campo-fijo" placeholder="Elegí un turno primero" />
         </div>
       </div>
       <div class="form-group">
@@ -165,7 +182,7 @@
           </label>
           <span class="attachment-name" *ngIf="consultaForm.estudioAdjuntoUrl">
             ✓ Archivo cargado correctamente: 
-            <a [href]="serverUrl + consultaForm.estudioAdjuntoUrl" target="_blank" style="color: #4f46e5; font-weight: 600; text-decoration: underline;">Ver archivo</a>
+            <a href="#" (click)="$event.preventDefault(); archivos.abrir(consultaForm.estudioAdjuntoUrl)" class="enlace-adjunto">Ver archivo</a>
           </span>
         </div>
       </div>

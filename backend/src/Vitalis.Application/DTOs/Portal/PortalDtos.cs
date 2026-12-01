@@ -27,3 +27,37 @@ public class MiTurnoDto
     public string Estado { get; set; } = string.Empty;
     public bool Confirmado { get; set; }
 }
+
+/// <summary>
+/// Las indicaciones que el médico dejó en una consulta, vistas por el
+/// paciente. Antes viajaban por correo; ahora el correo solo avisa y el
+/// contenido se ve acá, con sesión iniciada. Lleva solo lo que el paciente
+/// tiene que seguir: fecha, quién lo atendió e indicaciones.
+/// </summary>
+public class MiIndicacionDto
+{
+    public DateTime Fecha { get; set; }
+    public string ProfesionalNombre { get; set; } = string.Empty;
+    public string Especialidad { get; set; } = string.Empty;
+    public string Indicaciones { get; set; } = string.Empty;
+}
+
+/// <summary>Una receta del paciente, con sus medicamentos.</summary>
+public class MiRecetaDto
+{
+    public int Id { get; set; }
+    public DateTime Fecha { get; set; }
+    public string ProfesionalNombre { get; set; } = string.Empty;
+    public string Especialidad { get; set; } = string.Empty;
+    public string? Observaciones { get; set; }
+    public List<MiMedicamentoRecetadoDto> Medicamentos { get; set; } = new();
+}
+
+public class MiMedicamentoRecetadoDto
+{
+    public string Nombre { get; set; } = string.Empty;
+    public string Dosis { get; set; } = string.Empty;
+    public string Frecuencia { get; set; } = string.Empty;
+    public string Duracion { get; set; } = string.Empty;
+    public string? Indicaciones { get; set; }
+}

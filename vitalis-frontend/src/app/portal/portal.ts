@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { PortalService, MiPerfilPaciente, MiTurno } from '../services/portal.service';
+import { PortalService, MiPerfilPaciente, MiTurno, MiIndicacion, MiReceta } from '../services/portal.service';
 import { AuthService } from '../services/auth.service';
 
 @Component({
@@ -19,6 +19,8 @@ export class PortalComponent implements OnInit {
   perfil: MiPerfilPaciente | null = null;
   proximos: MiTurno[] = [];
   anteriores: MiTurno[] = [];
+  indicaciones: MiIndicacion[] = [];
+  recetas: MiReceta[] = [];
   cargando = true;
   error = '';
 
@@ -41,6 +43,11 @@ export class PortalComponent implements OnInit {
       },
       error: () => this.cargando = false
     });
+
+    // Indicaciones y recetas: lo que antes viajaba por correo. El correo
+    // ahora solo avisa y trae al paciente hasta acá.
+    this.portal.misIndicaciones().subscribe({ next: i => this.indicaciones = i });
+    this.portal.misRecetas().subscribe({ next: r => this.recetas = r });
   }
 
   /** El turno que más importa: el más cercano que todavía no pasó. */

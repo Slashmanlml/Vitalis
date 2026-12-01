@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton<IRelojClinica, Configuracion.RelojClinica>();
         services.AddScoped<IUsuarioActual, UsuarioActualService>();
         services.AddScoped<IEmailService, EmailService>();
+        services.AddScoped<IHistorialCorreosService, HistorialCorreosService>();
         services.AddScoped<IBloqueoAgendaService, BloqueoAgendaService>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.Configure<Notificaciones.NotificacionesOptions>(

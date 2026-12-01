@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Vitalis.Application.Interfaces;
+using Vitalis.Domain.Constants;
 using Vitalis.Domain.Entities;
 using Vitalis.Infrastructure.Data;
 using Vitalis.Infrastructure.Services;
@@ -16,6 +17,7 @@ public class SearchServiceTests
 {
     private readonly ISearchService _service;
     private readonly VitalisDbContext _context;
+    private readonly UsuarioActualDePrueba _usuario;
 
     public SearchServiceTests()
     {
@@ -23,7 +25,8 @@ public class SearchServiceTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         _context = new VitalisDbContext(options, new HttpContextAccessor());
-        _service = new SearchService(_context);
+        _usuario = new UsuarioActualDePrueba { Rol = Roles.Administrador };
+        _service = new SearchService(_context, _usuario);
 
         SeedRelatedEntities();
     }
@@ -146,5 +149,40 @@ public class SearchServiceTests
         var result = await _service.BuscarAsync("buscable");
 
         result.Pacientes.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task BuscarAsync_El_medico_solo_encuentra_sus_propios_turnos()
+    {
+        // El turno sembrado es del profesional 1; la médica es la 2.
+        _usuario.Rol = Roles.Medico;
+        _usuario.ProfesionalId = 2;
+
+        var result = await _service.BuscarAsync("juan");
+
+        result.Pacientes.Should().ContainSingle("al paciente lo puede buscar");
+        result.Turnos.Should().BeEmpty("el turno es de otro profesional");
+
+        _usuario.ProfesionalId = 1;
+        (await _service.BuscarAsync("juan")).Turnos.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task BuscarAsync_Facturacion_no_ve_turnos()
+    {
+        _usuario.Rol = Roles.Facturacion;
+
+        var result = await _service.BuscarAsync("juan");
+
+        result.Turnos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BuscarAsync_Muestra_la_hora_de_la_clinica_y_no_la_UTC()
+    {
+        // 15/01/2026 10:00 UTC son las 07:00 en Argentina.
+        var result = await _service.BuscarAsync("juan");
+
+        result.Turnos.Single().Subtitulo.Should().EndWith("15/01/2026 07:00");
     }
 }

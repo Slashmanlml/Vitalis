@@ -18,7 +18,7 @@
       <label *ngIf="userRol !== 'Medico'">
         <span>Profesional</span>
         <select [(ngModel)]="form.profesionalId" (change)="invalidarImpacto()">
-          <option [ngValue]="0" disabled>Seleccione un profesional</option>
+          <option [ngValue]="0" disabled>Elegí un profesional</option>
           <option *ngFor="let p of profesionales" [ngValue]="p.id">
             {{ p.apellido }}, {{ p.nombre }}
           </option>

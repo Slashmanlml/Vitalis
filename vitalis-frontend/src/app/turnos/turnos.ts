@@ -1,3 +1,4 @@
+import { PaginadorComponent, paginar } from '../shared/paginador';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -20,13 +21,18 @@ import { decodeToken, obtenerRolUsuario, obtenerEmailUsuario } from '../utils/jw
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-turnos',
   standalone: true,
-  imports: [CommonModule, FormsModule, AgendaSemanalComponent],
+  imports: [CommonModule, FormsModule, AgendaSemanalComponent, PaginadorComponent],
   templateUrl: './turnos.html',
   styleUrls: ['./turnos.css']
 })
 export class TurnosComponent implements OnInit {
   turnos: Turno[] = [];
   filteredTurnos: Turno[] = [];
+  turnosPagina: Turno[] = [];
+  /** Con meses de agenda, por defecto se ve lo que viene, no todo el historial. */
+  periodo: 'proximos' | 'hoy' | 'anteriores' | 'todos' = 'proximos';
+  pagina = 1;
+  readonly tamanioPagina = 20;
   pacientes: Paciente[] = [];
   profesionales: Profesional[] = [];
   obrasSociales: ObraSocial[] = [];
@@ -125,9 +131,28 @@ export class TurnosComponent implements OnInit {
         (this.userRol !== 'Medico' && t.profesionalNombre.toLowerCase().includes(term))
       );
     }
-    if (this.filtroEstado === 'confirmados') result = result.filter(t => t.confirmado);
-    else if (this.filtroEstado === 'pendientes') result = result.filter(t => !t.confirmado);
+    if (this.filtroEstado === 'confirmados') result = result.filter(t => t.estado === 'Confirmado');
+    else if (this.filtroEstado === 'pendientes') result = result.filter(t => t.estado === 'Solicitado');
+    else if (this.filtroEstado === 'atendidos') result = result.filter(t => t.estado === 'Atendido');
+    else if (this.filtroEstado === 'cancelados') result = result.filter(t => t.estado === 'Cancelado');
+
+    const inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
+    const finHoy = new Date(inicioHoy); finHoy.setDate(finHoy.getDate() + 1);
+    const fecha = (t: Turno) => new Date(t.fechaHora).getTime();
+    if (this.periodo === 'proximos') {
+      result = result.filter(t => fecha(t) >= inicioHoy.getTime()).sort((a, b) => fecha(a) - fecha(b));
+    } else if (this.periodo === 'hoy') {
+      result = result.filter(t => fecha(t) >= inicioHoy.getTime() && fecha(t) < finHoy.getTime()).sort((a, b) => fecha(a) - fecha(b));
+    } else if (this.periodo === 'anteriores') {
+      result = result.filter(t => fecha(t) < inicioHoy.getTime()).sort((a, b) => fecha(b) - fecha(a));
+    }
     this.filteredTurnos = result;
+    this.irAPagina(1);
+  }
+
+  irAPagina(p: number) {
+    this.pagina = p;
+    this.turnosPagina = paginar(this.filteredTurnos, p, this.tamanioPagina);
     this.cdr.detectChanges();
   }
 

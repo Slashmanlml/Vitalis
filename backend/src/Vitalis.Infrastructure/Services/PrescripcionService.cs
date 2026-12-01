@@ -160,23 +160,19 @@ public class PrescripcionService : IPrescripcionService
         var prof = await _context.Profesionales.FindAsync(presc.ProfesionalId);
         if (pac != null && !string.IsNullOrWhiteSpace(pac.Email) && prof != null)
         {
-            var meds = await _context.Medicamentos
-                .Where(m => dto.Detalles.Select(d => d.MedicamentoId).Contains(m.Id))
-                .ToDictionaryAsync(m => m.Id, m => m.Nombre);
-
-            string medsHtml = string.Join("", dto.Detalles.Select(d => 
-                $"<li><strong>{(meds.ContainsKey(d.MedicamentoId) ? meds[d.MedicamentoId] : "Medicamento")}</strong>: {d.Dosis} - {d.Frecuencia} por {d.Duracion}</li>"));
-
             await _emailService.NotificarAsync(new Application.DTOs.Emails.NotificacionRequest
             {
                 Destinatario = pac.Email,
                 Evento = Domain.Constants.EventoNotificacion.NuevaPrescripcion,
+                // El turno de la consulta: con él, el médico ve este aviso en
+                // su historial (solo los de sus propios pacientes).
+                TurnoId = consulta.TurnoId,
+                // Sin medicamentos ni dosis: son datos de salud y no viajan por
+                // correo. El paciente ve la receta en el portal.
                 Datos = new Dictionary<string, string>
                 {
                     ["PacienteNombre"] = $"{pac.Nombre} {pac.Apellido}",
-                    ["ProfesionalNombre"] = $"{prof.Nombre} {prof.Apellido}",
-                    ["DetalleMedicamentos"] = $"<ul>{medsHtml}</ul>",
-                    ["Observaciones"] = dto.Observaciones ?? ""
+                    ["ProfesionalNombre"] = $"{prof.Nombre} {prof.Apellido}"
                 }
             });
         }

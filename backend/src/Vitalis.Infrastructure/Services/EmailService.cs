@@ -6,6 +6,7 @@ using Vitalis.Application.Interfaces;
 using Vitalis.Domain.Constants;
 using Vitalis.Domain.Entities;
 using Vitalis.Domain.Exceptions;
+using Vitalis.Infrastructure.Configuracion;
 using Vitalis.Infrastructure.Data;
 using Vitalis.Infrastructure.Notificaciones;
 
@@ -17,17 +18,21 @@ public class EmailService : IEmailService
     private readonly IClienteSmtp _smtpClient;
     private readonly NotificacionesOptions _options;
     private readonly ILogger<EmailService> _logger;
+    private readonly string _urlPortal;
 
     public EmailService(
         VitalisDbContext context,
         IClienteSmtp smtpClient,
         IOptions<NotificacionesOptions> options,
-        ILogger<EmailService> logger)
+        ILogger<EmailService> logger,
+        IOptions<SeguridadOptions>? seguridad = null)
     {
         _context = context;
         _smtpClient = smtpClient;
         _options = options.Value;
         _logger = logger;
+        var urlFrontend = seguridad?.Value.UrlFrontend ?? new SeguridadOptions().UrlFrontend;
+        _urlPortal = $"{urlFrontend.TrimEnd('/')}/portal";
     }
 
     public async Task<bool> NotificarAsync(NotificacionRequest request)
@@ -38,11 +43,21 @@ public class EmailService : IEmailService
             return false;
         }
 
-        var (asunto, cuerpo) = PlantillasEmail.Generar(request.Evento, request.Datos);
+        // Las plantillas que mandan al paciente a ver algo en el portal (sus
+        // indicaciones, su receta) necesitan la dirección del portal.
+        var datos = new Dictionary<string, string>(request.Datos);
+        datos.TryAdd("UrlPortal", _urlPortal);
+
+        var (asunto, cuerpo) = PlantillasEmail.Generar(request.Evento, datos);
+
+        // Cada sector escribe desde su casilla: turnos desde recepción,
+        // consultas y recetas desde los médicos, la cuenta desde no-responder.
+        var (remitenteNombre, remitenteEmail) = _options.RemitenteDe(SectorCorreo.DelEvento(request.Evento));
 
         var log = new EmailLog
         {
             Destinatario = request.Destinatario,
+            Remitente = remitenteEmail,
             Asunto = asunto,
             Cuerpo = cuerpo,
             FechaEnvio = DateTime.UtcNow,
@@ -79,8 +94,8 @@ public class EmailService : IEmailService
                 : asunto;
 
             await _smtpClient.EnviarAsync(
-                _options.RemitenteNombre,
-                _options.RemitenteEmail,
+                remitenteNombre,
+                remitenteEmail,
                 destinatarioReal,
                 asuntoEnvio,
                 cuerpo
@@ -189,8 +204,7 @@ public class EmailService : IEmailService
             ["FechaHora"] = DateTime.Now.AddDays(1).ToString("dd/MM/yyyy HH:mm"),
             ["Especialidad"] = "Medicina General",
             ["HorasRestantes"] = "24",
-            ["DetalleMedicamentos"] = "<ul><li><strong>Amoxicilina 500mg</strong>: 1 comprimido cada 8hs por 7 días</li></ul>",
-            ["Indicaciones"] = "Reposo relativo y abundante hidratación.",
+            ["UrlPortal"] = _urlPortal,
             ["Asunto"] = asuntoPersonalizado ?? "Notificación de Prueba Simulada",
             ["Cuerpo"] = cuerpoPersonalizado ?? "Este es un correo emitido manualmente con fines de demostración y prueba de plantillas."
         };
@@ -203,6 +217,7 @@ public class EmailService : IEmailService
         var log = new EmailLog
         {
             Destinatario = to,
+            Remitente = _options.RemitenteDe(SectorCorreo.DelEvento(tipoNotificacion)).Email,
             Asunto = asunto,
             Cuerpo = cuerpo,
             FechaEnvio = DateTime.UtcNow,

@@ -256,6 +256,10 @@ namespace Vitalis.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("Remitente")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
                     b.Property<int?>("TurnoId")
                         .HasColumnType("integer");
 

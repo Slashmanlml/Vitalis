@@ -22,4 +22,14 @@ public class PortalController(IPortalPacienteService portal) : ControllerBase
     [HttpGet("mis-turnos")]
     public async Task<ActionResult<IEnumerable<MiTurnoDto>>> MisTurnos(CancellationToken ct) =>
         Ok(await portal.ObtenerMisTurnosAsync(ct));
+
+    /// <summary>Indicaciones de sus consultas. Los correos ya no las llevan.</summary>
+    [HttpGet("mis-indicaciones")]
+    public async Task<ActionResult<IEnumerable<MiIndicacionDto>>> MisIndicaciones(CancellationToken ct) =>
+        Ok(await portal.ObtenerMisIndicacionesAsync(ct));
+
+    /// <summary>Sus recetas con los medicamentos. Los correos ya no las llevan.</summary>
+    [HttpGet("mis-recetas")]
+    public async Task<ActionResult<IEnumerable<MiRecetaDto>>> MisRecetas(CancellationToken ct) =>
+        Ok(await portal.ObtenerMisRecetasAsync(ct));
 }

@@ -19,6 +19,12 @@ import { Usuario, CrearUsuario, EditarUsuario, ROLES_USUARIO } from '../models/u
 export class UsuariosComponent implements OnInit {
   usuarios: Usuario[] = [];
   roles = [...ROLES_USUARIO];
+
+  /** El rol escrito como lo dice una persona (el token viaja sin tildes). */
+  nombreRol(rol: string): string {
+    const nombres: Record<string, string> = { Medico: 'Médico', Facturacion: 'Facturación' };
+    return nombres[rol] ?? rol;
+  }
   buscar: string = '';
   showModal: boolean = false;
   editMode: boolean = false;
@@ -103,7 +109,7 @@ export class UsuariosComponent implements OnInit {
         return '';
       case 'email':
         if (!this.form.email) return 'El email es requerido';
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) return 'Ingrese un email válido';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) return 'Escribí un correo válido';
         return '';
       case 'rol':
         if (!this.form.rol) return 'El rol es requerido';

@@ -1,3 +1,5 @@
+import { ArchivoSeguroPipe } from '../shared/archivo-seguro.pipe';
+import { ArchivosService } from '../services/archivos.service';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,12 +19,11 @@ import { puedeEditar } from '../utils/permisos';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-profesionales',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ArchivoSeguroPipe],
   templateUrl: './profesionales.html',
   styleUrls: ['./profesionales.css']
 })
 export class ProfesionalesComponent implements OnInit {
-  serverUrl = environment.serverUrl;
   puedeEditar = puedeEditar('profesionales');
   profesionales: Profesional[] = [];
   especialidades: Especialidad[] = [];
@@ -36,6 +37,7 @@ export class ProfesionalesComponent implements OnInit {
   };
 
   constructor(
+    public archivos: ArchivosService,
     private profesionalService: ProfesionalService,
     private especialidadService: EspecialidadService,
     private uploadService: UploadService,
