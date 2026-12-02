@@ -81,7 +81,7 @@ consola y cero pedidos fallidos.
 | Dato | En la tesina | Ahora |
 | --- | --- | --- |
 | Pruebas del backend | 100 | 273 |
-| Pruebas del frontend | 37 | 83 |
+| Pruebas del frontend | 37 | 87 |
 | Controladores | 20 | 22 (97 endpoints) |
 | Entidades | — | 22 |
 | Migraciones | — | 11 |
@@ -91,3 +91,10 @@ Secciones que conviene actualizar: 5.3 (módulos: correos sectorizados, portal
 con recetas e indicaciones), 6.1 a 6.3 (números y recorrido automático), 6.4
 (el portal ya existe; quitarlo de trabajos futuros y dejar "turnos pedidos
 desde el portal").
+
+## Ajustes del 2 de diciembre (formato de la mesa)
+
+- **Sala de espera de noche.** La pantalla calculaba "hoy" con `toISOString()`, que da la fecha en UTC: desde las 21:00 de Argentina la sala aparecía vacía. Se agregó `utils/fechas.ts` (`fechaLocalISO`, `esDelDiaLocal`, con 4 pruebas) y se usa en Sala de espera, Liquidaciones, Reportes, Facturación y Registro.
+- **Pacientes para la médica a cualquier hora.** `DemoConsultorio.AsegurarPacientesDeLaMedicaAsync` da hasta tres sobreturnos a la Dra. Martínez cuando no le queda nadie por atender (8 a 20 h, sin pisar turnos ni bloqueos). No toca pacientes reales ni el modelo de datos.
+- **Pruebas:** backend 273, frontend 87 (16 suites). Recorrido de Playwright con los 5 roles: 0 problemas. Circuito completo de la demo verificado contra la API (turno → sala → consulta → receta → factura → pago → auditoría con el usuario de cada paso).
+

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TurnoService } from '../services/turno.service';
 import { Turno } from '../models/turno.model';
+import { esDelDiaLocal } from '../utils/fechas';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -64,9 +65,9 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
   cargarTurnos() {
     this.turnoService.obtenerTodos().subscribe({
       next: (data) => {
-        const hoy = new Date().toISOString().split('T')[0];
+        const ahora = new Date();
         const nuevosTurnos = (data || [])
-          .filter(t => t.fechaHora.startsWith(hoy))
+          .filter(t => esDelDiaLocal(t.fechaHora, ahora))
           .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
         
         // Detectar si algún turno cambió a 'En Atencion' para disparar el llamado automático

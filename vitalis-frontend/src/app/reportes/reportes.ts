@@ -11,6 +11,7 @@ import { Profesional } from '../models/profesional.model';
 import { Paciente } from '../models/paciente.model';
 import { ObraSocial } from '../models/obra-social.model';
 import { Turno } from '../models/turno.model';
+import { fechaLocalISO } from '../utils/fechas';
 
 export interface Barra {
   etiqueta: string;
@@ -321,8 +322,8 @@ export class ReportesComponent implements OnInit {
   inicializarFechasFinanciero() {
     const ahora = new Date();
     const primerDiaMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    this.desdeFinanciero = primerDiaMes.toISOString().slice(0, 10);
-    this.hastaFinanciero = ahora.toISOString().slice(0, 10);
+    this.desdeFinanciero = fechaLocalISO(primerDiaMes);
+    this.hastaFinanciero = fechaLocalISO(ahora);
   }
 
   cargarReporteFinanciero() {
@@ -354,8 +355,8 @@ export class ReportesComponent implements OnInit {
   establecerUltimos30Dias() {
     const ahora = new Date();
     const hace30 = new Date(ahora.getTime() - (30 * 24 * 60 * 60 * 1000));
-    this.desdeFinanciero = hace30.toISOString().slice(0, 10);
-    this.hastaFinanciero = ahora.toISOString().slice(0, 10);
+    this.desdeFinanciero = fechaLocalISO(hace30);
+    this.hastaFinanciero = fechaLocalISO(ahora);
     this.cargarReporteFinanciero();
   }
 
@@ -444,6 +445,6 @@ export class ReportesComponent implements OnInit {
   }
 
   private marcaDeTiempo(): string {
-    return new Date().toISOString().slice(0, 10);
+    return fechaLocalISO();
   }
 }

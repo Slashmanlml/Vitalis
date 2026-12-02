@@ -66,7 +66,7 @@ Agregar una breve mención a `DemoConsultorio`: al iniciar la API en modo demost
 
 ### Cifras verificadas del sistema (noviembre/diciembre 2026)
 - **Pruebas automatizadas de backend:** **273 pruebas** (unitarias y de integración con `WebApplicationFactory` y PostgreSQL/EF Core, cubriendo autenticación, portal, adjuntos protegidos, auditoría, correos sectorizados, buscador y turnos), todas aprobadas.
-- **Pruebas automatizadas de frontend:** **83 pruebas** en **15 suites** (Vitest + Angular Testing), todas aprobadas.
+- **Pruebas automatizadas de frontend:** **87 pruebas** en **16 suites** (Vitest + Angular Testing), todas aprobadas.
 - **Superficie de la API:** **22 controladores**, **97 endpoints**, **22 entidades de dominio** y **11 migraciones** de Entity Framework Core.
 - **Integración continua (CI):** flujo automatizado en **GitHub Actions** que compila backend y frontend, ejecuta ambas suites de pruebas y audita vulnerabilidades en dependencias (`dotnet list package --vulnerable` y `npm audit`) sin hallazgos críticos/altos.
 - **Verificación visual integral:** recorrido automatizado con Playwright sobre todas las pantallas y roles (incluido el portal del paciente) en tema claro, tema oscuro y resolución móvil, sin errores de consola ni peticiones HTTP fallidas.

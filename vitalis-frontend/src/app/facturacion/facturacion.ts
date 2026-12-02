@@ -10,6 +10,7 @@ import { Factura, CrearFactura, RegistrarPago } from '../models/factura.model';
 import { Prestacion } from '../models/prestacion.model';
 import { Paciente } from '../models/paciente.model';
 import { PrintService } from '../services/print.service';
+import { fechaLocalISO } from '../utils/fechas';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -174,7 +175,7 @@ export class FacturacionComponent implements OnInit {
       'Observaciones': f.observaciones || '-'
     }));
     
-    const timestamp = new Date().toISOString().slice(0, 10);
+    const timestamp = fechaLocalISO();
     this.csvExportService.exportToCSV(data, `facturas_${timestamp}`);
   }
 

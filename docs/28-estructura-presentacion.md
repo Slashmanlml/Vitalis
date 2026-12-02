@@ -42,7 +42,7 @@ Elegir 3 casos concretos para contar en 1 minuto:
 
 ## Diapositiva 8 — Calidad, pruebas y CI
 - **273 pruebas en backend** (unitarias + integración con `WebApplicationFactory`).
-- **83 pruebas en frontend** (15 suites en Vitest).
+- **87 pruebas en frontend** (16 suites en Vitest).
 - **GitHub Actions CI:** compila, ejecuta todas las pruebas y audita dependencias (`dotnet` y `npm audit` con 0 vulnerabilidades).
 - Recorrido completo automatizado con Playwright (claro, oscuro y móvil).
 
@@ -51,5 +51,5 @@ Elegir 3 casos concretos para contar en 1 minuto:
 - Seguir el guion de [09-guion-demo-y-defensa.md](09-guion-demo-y-defensa.md).
 
 ## Diapositiva 10 — Conclusiones y trabajos futuros
-- **Logrado:** sistema integral en producción/contenedores, seguro, auditado y validado con 356 pruebas automatizadas.
+- **Logrado:** sistema integral en producción/contenedores, seguro, auditado y validado con 360 pruebas automatizadas.
 - **Trabajos futuros:** solicitud/reprogramación de turnos desde el Portal de Pacientes, concurrencia optimista (`RowVersion`) y recordatorios programados automáticos.

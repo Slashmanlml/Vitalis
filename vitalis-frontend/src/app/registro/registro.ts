@@ -7,6 +7,7 @@ import { esPasswordSegura, mensajeDeError } from '../utils/password';
 import { PanelMarcaComponent } from '../shared/panel-marca';
 import { CampoPasswordComponent } from '../shared/campo-password';
 import { FuerzaPasswordComponent } from '../shared/fuerza-password';
+import { fechaLocalISO } from '../utils/fechas';
 
 type Campo = 'nombre' | 'apellido' | 'dni' | 'fechaNacimiento' | 'email' | 'password' | 'confirmarPassword' | 'aceptaTerminos';
 
@@ -44,7 +45,7 @@ export class RegistroComponent {
     aceptaTerminos: false
   };
 
-  readonly hoy = new Date().toISOString().slice(0, 10);
+  readonly hoy = fechaLocalISO();
 
   enviando = false;
   /** Error que devolvió el servidor (no de un campo puntual). */

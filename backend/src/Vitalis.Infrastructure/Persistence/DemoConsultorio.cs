@@ -68,6 +68,7 @@ internal static class DemoConsultorio
         var cerrados = await g.CerrarTurnosVencidosAsync(ct);
         var creados = await g.CompletarAgendaAsync(ct);
         await g.AnimarJornadaDeHoyAsync(ct);
+        await g.AsegurarPacientesDeLaMedicaAsync(ct);
         var liquidaciones = await g.LiquidarMesesCerradosAsync(ct);
         await g.AjustarAuditoriaAsync(auditoriaAntes, ct);
 
@@ -1020,6 +1021,77 @@ internal static class DemoConsultorio
                 }
             }
             _ctx.EmailLogs.AddRange(correos.Where(c => c.FechaEnvio <= DateTime.UtcNow));
+            await _ctx.SaveChangesAsync(ct);
+        }
+
+        /// <summary>
+        /// La cuenta de demostración del rol Médico (la Dra. Martínez) tiene que
+        /// tener a quién atender a cualquier hora en que se muestre el sistema:
+        /// su agenda es de mañana y la defensa es a la tarde. Si hoy es hábil y
+        /// no le queda nadie por atender, se le dan hasta tres sobreturnos de
+        /// pacientes de demostración: los de un horario que ya pasó están en la
+        /// sala de espera y los demás, confirmados por delante. Siempre dentro del
+        /// horario de la clínica (8 a 20) y sin pisar otros turnos ni bloqueos.
+        /// </summary>
+        public async Task AsegurarPacientesDeLaMedicaAsync(CancellationToken ct)
+        {
+            if (!EsLaborable(_hoy)) return;
+            var medica = _profesionales.FirstOrDefault(p => p.Email == CorreosDemo.Medico);
+            if (medica == null) return;
+
+            var inicio = Utc(_hoy, 0, 0);
+            var fin = inicio.AddDays(1);
+            var deHoy = await _ctx.Turnos
+                .Where(t => t.ProfesionalId == medica.Id && t.FechaHora >= inicio && t.FechaHora < fin
+                            && t.Estado != EstadosTurno.Cancelado)
+                .ToListAsync(ct);
+            var porAtender = deHoy.Count(t => t.Estado is EstadosTurno.Solicitado or EstadosTurno.Confirmado or EstadosTurno.EnEspera);
+            if (porAtender >= 2) return;
+
+            // Horarios de media hora en media hora, a 30 minutos o más de cualquier
+            // otro turno de la médica (la misma regla que aplica TurnoService).
+            var libres = new List<DateTime>();
+            for (int min = 8 * 60; min <= 20 * 60; min += MinutosPorTurno)
+            {
+                var h = Utc(_hoy, min / 60, min % 60);
+                if (deHoy.Any(t => Math.Abs((t.FechaHora - h).TotalMinutes) < MinutosPorTurno)) continue;
+                if (Bloqueado(medica, h)) continue;
+                libres.Add(h);
+            }
+
+            var ahora = DateTime.UtcNow;
+            var porDelante = libres.Where(h => h > ahora).Take(2).ToList();
+            var yaLlegaron = libres.Where(h => h <= ahora).OrderByDescending(h => h).Take(3 - porDelante.Count);
+            var horarios = yaLlegaron.Concat(porDelante).OrderBy(h => h).ToList();
+            if (horarios.Count == 0) return;
+
+            var nuevos = new List<Turno>();
+            foreach (var h in horarios)
+            {
+                var paciente = ElegirPaciente(medica, EspecialidadDe(medica) == "Pediatría", _hoy);
+                if (paciente == null) break;
+                bool llego = h <= ahora;
+                var turno = new Turno
+                {
+                    PacienteId = paciente.Id,
+                    ProfesionalId = medica.Id,
+                    ObraSocialId = paciente.ObraSocialId ?? ParticularId(),
+                    FechaHora = h,
+                    Estado = llego ? EstadosTurno.EnEspera : EstadosTurno.Confirmado,
+                    Confirmado = true,
+                    Paciente = paciente,
+                    Profesional = medica
+                };
+                // Sobreturno pedido por recepción más temprano en el día (o el día
+                // anterior, si la consulta es a primera hora).
+                var pedido = h.AddHours(-_rnd.Next(3, 8));
+                if (pedido > ahora) pedido = ahora.AddMinutes(-_rnd.Next(30, 120));
+                Registrar(turno, pedido, CorreosDemo.Recepcion);
+                nuevos.Add(turno);
+                _pacienteOcupado.Add((paciente.Id, _hoy));
+            }
+            if (nuevos.Count == 0) return;
+            _ctx.Turnos.AddRange(nuevos);
             await _ctx.SaveChangesAsync(ct);
         }
 

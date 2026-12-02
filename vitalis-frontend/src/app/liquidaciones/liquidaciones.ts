@@ -5,6 +5,7 @@ import { LiquidacionService } from '../services/liquidacion.service';
 import { ProfesionalService } from '../services/profesional.service';
 import { Liquidacion, CrearLiquidacion } from '../models/liquidacion.model';
 import { Profesional } from '../models/profesional.model';
+import { fechaLocalISO } from '../utils/fechas';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -55,8 +56,8 @@ export class LiquidacionesComponent implements OnInit {
     const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
     this.form = {
       profesionalId: 0,
-      periodoDesde: inicio.toISOString().split('T')[0],
-      periodoHasta: hoy.toISOString().split('T')[0]
+      periodoDesde: fechaLocalISO(inicio),
+      periodoHasta: fechaLocalISO(hoy)
     };
     this.showModal = true;
   }
