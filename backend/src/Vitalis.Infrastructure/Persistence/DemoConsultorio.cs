@@ -38,7 +38,7 @@ internal static class DemoConsultorio
     private const int SemanasDeHistoria = 12;
     private const int SemanasHaciaAdelante = 4;
     private const int MinutosPorTurno = 30;
-    private const string CodigoParticular = "PART";
+    private const string CodigoParticular = AgendaClinica.CodigoParticular;
 
     // Feriados nacionales del período (el consultorio no atiende).
     private static readonly HashSet<DateOnly> Feriados = new()
@@ -860,6 +860,14 @@ internal static class DemoConsultorio
                 return;
             }
 
+            // Algunos pacientes no vienen: recepción los marca ausentes al rato del turno.
+            if (t.ConsultaMedica == null && _rnd.NextDouble() < 0.05)
+            {
+                t.Estado = EstadosTurno.Ausente;
+                Registrar(t, t.FechaHora.AddMinutes(_rnd.Next(30, 90)), CorreosDemo.Recepcion);
+                return;
+            }
+
             t.Estado = EstadosTurno.Atendido;
             t.Confirmado = true;
             var horaConsulta = t.FechaHora.AddMinutes(_rnd.Next(3, 25));
@@ -937,6 +945,9 @@ internal static class DemoConsultorio
                 var factura = new Factura
                 {
                     PacienteId = paciente.Id,
+                    // La factura nace del turno atendido (H-41).
+                    Turno = t,
+                    ObraSocialId = t.ObraSocialId,
                     Fecha = fecha,
                     Estado = "Pendiente",
                     Observaciones = $"Atención con {prof.Nombre} {prof.Apellido} ({especialidad})",
@@ -1051,7 +1062,8 @@ internal static class DemoConsultorio
             // Horarios de media hora en media hora, a 30 minutos o más de cualquier
             // otro turno de la médica (la misma regla que aplica TurnoService).
             var libres = new List<DateTime>();
-            for (int min = 8 * 60; min <= 20 * 60; min += MinutosPorTurno)
+            // El último turno empieza 19:30 (AgendaClinica.UltimoInicio): termina al cierre.
+            for (int min = 8 * 60; min < 20 * 60; min += MinutosPorTurno)
             {
                 var h = Utc(_hoy, min / 60, min % 60);
                 if (deHoy.Any(t => Math.Abs((t.FechaHora - h).TotalMinutes) < MinutosPorTurno)) continue;
@@ -1122,15 +1134,14 @@ internal static class DemoConsultorio
                         .ToListAsync(ct);
                     if (codigos.Count == 0) continue;
 
-                    var total = codigos.Sum(c => c switch
-                    {
-                        "OSDE" or "SM" or "GAL" => 3200m * 0.80m,
-                        "OSECAC" or "IOMA" => 2400m * 0.75m,
-                        "PAMI" => 2000m * 0.70m,
-                        _ => 4000m * 0.90m
-                    });
+                    var total = codigos.Sum(c => TarifasHonorarios.HonorarioPorConsulta(c)); // la misma tabla que LiquidacionService
 
                     var creada = DateTime.SpecifyKind(mes.AddMonths(1).ToDateTime(new TimeOnly(13, 0)), DateTimeKind.Utc).AddDays(_rnd.Next(1, 5));
+                    // Los primeros días del mes la fecha sorteada podía caer en el
+                    // futuro (se vio una liquidación "del 05/12" el 02/12): nada de
+                    // la demostración puede tener fecha posterior a ahora.
+                    var ahora = DateTime.UtcNow;
+                    if (creada > ahora) creada = ahora.AddMinutes(-_rnd.Next(5, 120));
                     var liq = new Liquidacion
                     {
                         ProfesionalId = prof.Id,

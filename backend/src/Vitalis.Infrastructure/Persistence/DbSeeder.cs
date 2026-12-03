@@ -230,6 +230,16 @@ public static class DbSeeder
             logger.LogInformation("Obras Sociales reales iniciales creadas.");
         }
 
+        // "Particular" es la cobertura de quien paga la consulta: un turno lleva la
+        // obra social del paciente o esta (AgendaClinica). Sin ella, un paciente sin
+        // cobertura no podría sacar turno, así que se asegura aunque el catálogo ya exista.
+        if (!await context.ObrasSociales.AnyAsync(o => o.Codigo == AgendaClinica.CodigoParticular, cancellationToken))
+        {
+            context.ObrasSociales.Add(new ObraSocial { Nombre = "Particular", Codigo = AgendaClinica.CodigoParticular, Activa = true });
+            await context.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Obra social Particular creada.");
+        }
+
         if (!await context.Especialidades.AnyAsync(cancellationToken))
         {
             var especialidades = new List<Especialidad>
@@ -413,11 +423,12 @@ public static class DbSeeder
                 // El consultorio no atiende los fines de semana.
                 while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
                     dia = dia.AddDays(esAtendido ? -1 : 1);
-                // Hora de la clínica, convertida a UTC para guardarla. Antes se
+                // Hora de la clínica en la grilla de 30 minutos (AgendaClinica), convertida a UTC.
+                // Antes los minutos eran :15 y :45: de ahí salían los turnos desalineados (H-03). Antes se
                 // guardaba la hora local como si fuera UTC y los turnos se veían
                 // tres horas antes (a las 06:00).
                 var hora = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(
-                    new DateTime(dia.Year, dia.Month, dia.Day, 9 + (i % 8), (i % 4) * 15, 0, DateTimeKind.Unspecified),
+                    new DateTime(dia.Year, dia.Month, dia.Day, 9 + (i % 8), (i % 2) * 30, 0, DateTimeKind.Unspecified),
                     ObtenerZonaClinica(configuracion?["Clinica:ZonaHoraria"])), DateTimeKind.Utc);
 
                 var estado = esAtendido ? "Atendido" : (i == 14 ? "Solicitado" : "Confirmado");

@@ -26,4 +26,7 @@ public class RelojDePrueba : IRelojClinica
 
         return DateTime.SpecifyKind(utc + Desfase, DateTimeKind.Unspecified);
     }
+
+    public DateTime DesdeHoraDeLaClinica(DateTime horaClinica) =>
+        DateTime.SpecifyKind(horaClinica - Desfase, DateTimeKind.Utc);
 }

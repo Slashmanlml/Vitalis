@@ -1,0 +1,60 @@
+<div class="pantalla" [class.pantalla-destacada]="destacado">
+  <header class="pantalla-cabecera">
+    <div class="marca">
+      <span class="marca-nombre">Vitalis</span>
+      <span class="marca-sub">Sala de espera</span>
+    </div>
+    <div class="reloj">
+      <span class="reloj-hora">{{ hora }}</span>
+      <span class="reloj-fecha">{{ fecha }}</span>
+    </div>
+  </header>
+
+  <main class="pantalla-cuerpo">
+    <section class="llamado" aria-live="assertive" aria-atomic="true">
+      <p class="llamado-etiqueta">{{ destacado ? 'Llamado a consulta' : 'Último llamado' }}</p>
+      <ng-container *ngIf="actual; else sinLlamado">
+        <h1 class="llamado-paciente">{{ actual.paciente }}</h1>
+        <p class="llamado-destino">Consultorio de <strong>{{ actual.profesional }}</strong></p>
+      </ng-container>
+      <ng-template #sinLlamado>
+        <h1 class="llamado-paciente llamado-vacio">Bienvenido</h1>
+        <p class="llamado-destino">Cuando el médico lo llame, su nombre aparece acá.</p>
+      </ng-template>
+    </section>
+
+    <aside class="columnas">
+      <section class="bloque">
+        <h2 class="bloque-titulo">Esperando</h2>
+        <ol class="lista" *ngIf="enEspera.length > 0; else nadieEsperando">
+          <li *ngFor="let p of enEspera">
+            <span class="lista-hora">{{ p.hora }}</span>
+            <span class="lista-nombre">{{ p.paciente }}</span>
+            <span class="lista-detalle">{{ p.profesional }}</span>
+          </li>
+        </ol>
+        <ng-template #nadieEsperando><p class="lista-vacia">No hay pacientes esperando.</p></ng-template>
+      </section>
+
+      <section class="bloque" *ngIf="anteriores.length > 0">
+        <h2 class="bloque-titulo">Llamados anteriores</h2>
+        <ul class="lista">
+          <li *ngFor="let a of anteriores">
+            <span class="lista-nombre">{{ a.paciente }}</span>
+            <span class="lista-detalle">{{ a.profesional }}</span>
+          </li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="pantalla-pie">
+    <span>Por su privacidad, solo mostramos el nombre y la inicial del apellido.</span>
+    <a routerLink="/dashboard/sala-espera" class="volver">Volver al sistema</a>
+  </footer>
+
+  <button type="button" class="activar" *ngIf="!sonidoActivo" (click)="activar()">
+    <span class="activar-titulo">Tocá para activar la pantalla</span>
+    <span class="activar-sub">Pantalla completa, aviso sonoro y voz</span>
+  </button>
+</div>

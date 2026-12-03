@@ -23,6 +23,50 @@ export interface EstadisticasGenerales {
   porMes: ConteoPorCategoria[];
 }
 
+/** Espeja IndicadoresAgendaDto. */
+export interface IndicadoresAgenda {
+  turnosDados: number;
+  atendidos: number;
+  sinAtender: number;
+  cancelados: number;
+  proximos: number;
+  tasaSinAtender: number | null;
+  /** Turnos que recepción marcó "No vino" (estado Ausente). */
+  ausentes: number;
+  /** Ausentes ÷ (atendidos + ausentes). */
+  tasaAusentismo: number | null;
+  horariosDisponibles: number;
+  ocupacion: number | null;
+  pacientesAtendidos: number;
+  pacientesNuevos: number;
+}
+
+export interface AgendaPorProfesional {
+  profesionalId: number;
+  profesional: string;
+  especialidad: string;
+  turnosDados: number;
+  atendidos: number;
+  sinAtender: number;
+  ausentes: number;
+  cancelados: number;
+  horariosDisponibles: number;
+  ocupacion: number | null;
+}
+
+/** Espeja ReporteAgendaDto (H-25): un período comparado con el anterior. */
+export interface ReporteAgenda {
+  desde: string;
+  hasta: string;
+  anteriorDesde: string;
+  anteriorHasta: string;
+  actual: IndicadoresAgenda;
+  anterior: IndicadoresAgenda;
+  porProfesional: AgendaPorProfesional[];
+  atendidosPorObraSocial: ConteoPorCategoria[];
+  demandaPorDia: ConteoPorCategoria[];
+}
+
 /**
  * Este servicio no existía: la pantalla de reportes se descargaba TODOS los
  * turnos, pacientes y profesionales y los agregaba en el navegador, mientras
@@ -35,6 +79,12 @@ export class ReporteService {
   private apiUrl = `${environment.apiUrl}/Reportes`;
 
   constructor(private http: HttpClient) {}
+
+  /** Agenda de un período (días 'aaaa-mm-dd' de la clínica, inclusive). */
+  agenda(desde: string, hasta: string): Observable<ReporteAgenda> {
+    const params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    return this.http.get<ReporteAgenda>(`${this.apiUrl}/agenda`, { params });
+  }
 
   estadisticas(): Observable<EstadisticasGenerales> {
     return this.http.get<EstadisticasGenerales>(`${this.apiUrl}/Estadisticas`);

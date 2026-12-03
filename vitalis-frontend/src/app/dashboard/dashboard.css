@@ -782,3 +782,23 @@
   .lista-proximos li { grid-template-columns: 52px minmax(0, 1fr); }
   .lista-proximos .estado { grid-column: 2; justify-self: start; }
 }
+
+/* Inicio de la médica: accesos a su ámbito (03/12). */
+.accesos-medico { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.accesos-medico a {
+  display: flex; flex-direction: column; gap: 0.25rem;
+  padding: 0.85rem 1rem; border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 8px); text-decoration: none; color: var(--text-main);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.accesos-medico a:hover, .accesos-medico a:focus-visible { border-color: var(--color-primary); background: var(--bg-secondary); }
+.accesos-medico strong { font-size: 0.95rem; }
+.accesos-medico span { font-size: 0.82rem; color: var(--text-muted); line-height: 1.35; }
+.proximo-accion {
+  margin-left: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--color-primary);
+  text-decoration: none; white-space: nowrap;
+}
+.proximo-accion:hover { text-decoration: underline; }
+/* Con "Atender" la fila suma una cuarta columna en vez de saltar de renglón. */
+.lista-proximos li:has(.proximo-accion) { grid-template-columns: 64px minmax(0, 1fr) auto auto; }
+.lista-proximos .proximo-accion { margin-left: 0; }

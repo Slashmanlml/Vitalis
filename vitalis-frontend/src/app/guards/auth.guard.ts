@@ -49,3 +49,23 @@ export const pacienteGuard: CanActivateFn = () => {
   }
   return true;
 };
+
+/** Roles que manejan la pantalla de la sala de espera (la tele de recepción). */
+export const ROLES_PANTALLA_SALA = ['Administrador', 'Recepcionista'];
+
+/**
+ * Pantalla de la sala de espera (/pantalla-sala): la abre recepción en la tele
+ * de la sala. Un médico o facturación va a su panel.
+ */
+export const pantallaSalaGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  const rol = rolDeSesionVigente();
+
+  if (rol === null) {
+    return router.createUrlTree(['/login']);
+  }
+  if (rol === ROL_PACIENTE) {
+    return router.createUrlTree(['/portal']);
+  }
+  return ROLES_PANTALLA_SALA.includes(rol) ? true : router.createUrlTree(['/dashboard']);
+};

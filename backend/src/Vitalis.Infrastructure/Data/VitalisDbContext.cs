@@ -273,6 +273,17 @@ public class VitalisDbContext(DbContextOptions<VitalisDbContext> options, IHttpC
                 .WithMany()
                 .HasForeignKey(f => f.PacienteId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(f => f.Turno)
+                .WithMany()
+                .HasForeignKey(f => f.TurnoId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // Una atención se factura una sola vez. En PostgreSQL varios NULL no
+            // chocan entre sí, así que las facturas viejas sin turno conviven.
+            entity.HasIndex(f => f.TurnoId).IsUnique();
+            entity.HasOne(f => f.ObraSocial)
+                .WithMany()
+                .HasForeignKey(f => f.ObraSocialId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FacturaDetalle>(entity =>
@@ -443,6 +454,18 @@ public class VitalisDbContext(DbContextOptions<VitalisDbContext> options, IHttpC
                         auditEntry.ClavePrimaria = prop.CurrentValue?.ToString() ?? string.Empty;
                     }
                 }
+            }
+
+            // La foto de un alta se toma antes de guardar, cuando la base todavía
+            // no asignó el Id: EF usa uno temporal negativo (se veía "Id:
+            // -2147482630" en la auditoría), y lo mismo pasa con las claves
+            // foráneas hacia registros creados en el mismo guardado. Ya guardado,
+            // se vuelve a tomar con los valores definitivos. Los registros de
+            // auditoría viejos no se corrigen: una auditoría no se reescribe.
+            if (auditEntry.Accion == "CREAR")
+            {
+                auditEntry.ValoresNuevos = System.Text.Json.JsonSerializer.Serialize(
+                    auditEntry.Entry.Properties.ToDictionary(p => p.Metadata.Name, p => Ocultar(p.Metadata.Name, p.CurrentValue)));
             }
 
             var auditLog = new Auditoria

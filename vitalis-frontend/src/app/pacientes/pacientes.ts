@@ -1,3 +1,4 @@
+import { formatearDni } from '../utils/busqueda';
 import { ArchivoSeguroPipe } from '../shared/archivo-seguro.pipe';
 import { PaginadorComponent, paginar } from '../shared/paginador';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
@@ -10,7 +11,7 @@ import { UploadService } from '../services/upload.service';
 import { Paciente, CrearPaciente, EditarPaciente } from '../models/paciente.model';
 import { ObraSocial } from '../models/obra-social.model';
 import { ToastService } from '../services/toast.service';
-import { environment } from '../../environments/environment';
+import { fechaLocalISO } from '../utils/fechas';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -24,12 +25,14 @@ import { environment } from '../../environments/environment';
   styleUrls: ['./pacientes.css']
 })
 export class PacientesComponent implements OnInit {
+  readonly formatearDni = formatearDni;
   pacientes: Paciente[] = [];
   filteredPacientes: Paciente[] = [];
   pacientesPagina: Paciente[] = [];
   pagina = 1;
   readonly tamanioPagina = 15;
   obrasSociales: ObraSocial[] = [];
+  readonly hoy = fechaLocalISO();
   searchTerm: string = '';
   filtroEstado: 'activos' | 'inactivos' | 'todos' = 'activos';
   showModal: boolean = false;
@@ -131,6 +134,12 @@ export class PacientesComponent implements OnInit {
     this.showModal = true;
   }
 
+  requiereNumeroAfiliado(): boolean {
+    if (!this.form.obraSocialId) return false;
+    const os = this.obrasSociales.find(o => o.id === Number(this.form.obraSocialId));
+    return !!os && (os.codigo || '').toUpperCase() !== 'PART';
+  }
+
   isFieldInvalid(field: string): boolean {
     return !!this.touched[field] && !this.isFieldValid(field);
   }
@@ -141,10 +150,11 @@ export class PacientesComponent implements OnInit {
       case 'apellido': return !!this.form.apellido && this.form.apellido.trim().length >= 2;
       case 'dni': {
         if (!this.form.dni) return false;
-        const cleanDni = this.form.dni.replace(/\./g, '');
-        return /^\d{6,9}$/.test(cleanDni);
+        const cleanDni = this.form.dni.replace(/\./g, '').trim();
+        return /^\d{7,8}$/.test(cleanDni);
       }
-      case 'fechaNacimiento': return !!this.form.fechaNacimiento;
+      case 'fechaNacimiento':
+        return !!this.form.fechaNacimiento && this.form.fechaNacimiento <= this.hoy;
       case 'email': return !this.form.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email);
       case 'telefono': {
         if (!this.form.telefono) return true;
@@ -153,6 +163,8 @@ export class PacientesComponent implements OnInit {
         const cleanTel = this.form.telefono.replace(/[^\d]/g, '');
         return cleanTel.length >= 6 && cleanTel.length <= 15;
       }
+      case 'numeroAfiliado':
+        return !this.requiereNumeroAfiliado() || !!(this.form.numeroAfiliado && this.form.numeroAfiliado.trim());
       default: return true;
     }
   }
@@ -162,19 +174,20 @@ export class PacientesComponent implements OnInit {
   }
 
   isFormValid(): boolean {
-    return this.isFieldValid('nombre') && 
-           this.isFieldValid('apellido') && 
-           this.isFieldValid('dni') && 
+    return this.isFieldValid('nombre') &&
+           this.isFieldValid('apellido') &&
+           this.isFieldValid('dni') &&
            this.isFieldValid('fechaNacimiento') &&
            this.isFieldValid('email') &&
-           this.isFieldValid('telefono');
+           this.isFieldValid('telefono') &&
+           this.isFieldValid('numeroAfiliado');
   }
 
   getFieldError(field: string): string {
     if (!this.touched[field]) return '';
-    
+
     switch (field) {
-      case 'nombre': 
+      case 'nombre':
         if (!this.form.nombre) return 'El nombre es requerido';
         if (this.form.nombre.trim().length < 2) return 'El nombre debe tener al menos 2 caracteres';
         return '';
@@ -184,12 +197,13 @@ export class PacientesComponent implements OnInit {
         return '';
       case 'dni': {
         if (!this.form.dni) return 'El DNI es requerido';
-        const cleanDni = this.form.dni.replace(/\./g, '');
-        if (!/^\d{6,9}$/.test(cleanDni)) return 'El DNI debe tener entre 6 y 9 dígitos';
+        const cleanDni = this.form.dni.replace(/\./g, '').trim();
+        if (!/^\d{7,8}$/.test(cleanDni)) return 'El DNI debe tener 7 u 8 dígitos (puede incluir puntos)';
         return '';
       }
       case 'fechaNacimiento':
         if (!this.form.fechaNacimiento) return 'La fecha de nacimiento es requerida';
+        if (this.form.fechaNacimiento > this.hoy) return 'La fecha de nacimiento no puede ser futura';
         return '';
       case 'email':
         if (this.form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) return 'Email inválido';
@@ -203,13 +217,18 @@ export class PacientesComponent implements OnInit {
         }
         return '';
       }
+      case 'numeroAfiliado':
+        if (this.requiereNumeroAfiliado() && !(this.form.numeroAfiliado && this.form.numeroAfiliado.trim())) {
+          return 'El número de afiliado es obligatorio para esta obra social';
+        }
+        return '';
       default: return '';
     }
   }
 
   guardar() {
     // Mark all fields as touched for validation
-    ['nombre', 'apellido', 'dni', 'fechaNacimiento', 'email', 'telefono'].forEach(field => {
+    ['nombre', 'apellido', 'dni', 'fechaNacimiento', 'email', 'telefono', 'numeroAfiliado'].forEach(field => {
       this.touched[field] = true;
     });
 
@@ -225,25 +244,31 @@ export class PacientesComponent implements OnInit {
         numeroAfiliado: this.form.numeroAfiliado,
         fotoUrl: this.form.fotoUrl
       };
-      this.pacienteService.editar(this.selectedPaciente.id, dto).subscribe(() => {
-        this.toastService.success('Datos del paciente actualizados con éxito');
-        this.cargarPacientes();
-        this.showModal = false;
+      this.pacienteService.editar(this.selectedPaciente.id, dto).subscribe({
+        next: () => {
+          this.toastService.success('Datos del paciente actualizados con éxito');
+          this.cargarPacientes();
+          this.showModal = false;
+        },
+        error: (err) => console.error('Error al actualizar paciente', err)
       });
     } else {
       const dto: CrearPaciente = {
         nombre: this.form.nombre, apellido: this.form.apellido,
-        dni: this.form.dni.replace(/\./g, ''),
+        dni: this.form.dni.replace(/\./g, '').trim(),
         fechaNacimiento: this.form.fechaNacimiento,
         email: this.form.email || undefined, telefono: this.form.telefono,
         direccion: this.form.direccion, obraSocialId: this.form.obraSocialId,
         numeroAfiliado: this.form.numeroAfiliado,
         fotoUrl: this.form.fotoUrl
       };
-      this.pacienteService.crear(dto).subscribe(() => {
-        this.toastService.success('Paciente registrado con éxito');
-        this.cargarPacientes();
-        this.showModal = false;
+      this.pacienteService.crear(dto).subscribe({
+        next: () => {
+          this.toastService.success('Paciente registrado con éxito');
+          this.cargarPacientes();
+          this.showModal = false;
+        },
+        error: (err) => console.error('Error al registrar paciente', err)
       });
     }
   }

@@ -74,7 +74,8 @@ public class ConsultaMedicaServiceTests
             }
         );
 
-        _context.Turnos.Add(NuevoTurno(id: 1, pacienteId: 1, profesionalId: 1, estado: "Confirmado"));
+        // La atención se registra con el paciente en el consultorio (regla H-36).
+        _context.Turnos.Add(NuevoTurno(id: 1, pacienteId: 1, profesionalId: 1, estado: "En Atencion"));
 
         _context.SaveChanges();
     }
@@ -492,5 +493,45 @@ public class ConsultaMedicaServiceTests
 
         result.Should().ContainSingle();
         result.Single().Sustancia.Should().Be("Penicilina");
+    }
+
+    // ── Quién abrió la historia clínica (03/12) ──────────────────────────
+
+    [Fact]
+    public async Task ObtenerAccesos_Muestra_Cada_Apertura_De_La_HC_Del_Paciente_Y_No_Las_De_Otros()
+    {
+        // Abrir la historia lee consultas, alergias y antecedentes: es UNA apertura
+        // (mismo usuario, mismo minuto) que dice todo lo que se leyó.
+        await _service.ObtenerPorPacienteAsync(1);
+        await _service.ObtenerAlergiasAsync(1);
+        await _service.ObtenerAntecedentesAsync(1);
+        await _context.RegistrarAccesoAsync("consultas_medicas", "999", "otro paciente");
+
+        var accesos = await _service.ObtenerAccesosAsync(1);
+
+        accesos.Should().ContainSingle();
+        accesos[0].Que.Should().BeEquivalentTo(new[] { "consultas", "alergias", "antecedentes" });
+    }
+
+    [Fact]
+    public async Task ObtenerAccesos_No_Se_Registra_Como_Una_Nueva_Apertura()
+    {
+        await _service.ObtenerPorPacienteAsync(1);
+
+        await _service.ObtenerAccesosAsync(1);
+        var otraVez = await _service.ObtenerAccesosAsync(1);
+
+        otraVez.Should().HaveCount(1, "mirar la lista de accesos no muestra contenido clínico");
+    }
+
+    [Fact]
+    public async Task Leer_Alergias_Y_Antecedentes_Queda_Registrado()
+    {
+        await _service.ObtenerAlergiasAsync(1);
+        await _service.ObtenerAntecedentesAsync(1);
+
+        var lecturas = await _context.Auditorias.Where(a => a.Accion == "CONSULTAR" && a.ClavePrimaria == "1").Select(a => a.Tabla).ToListAsync();
+
+        lecturas.Should().Contain(new[] { "alergias", "antecedentes_clinicos" });
     }
 }

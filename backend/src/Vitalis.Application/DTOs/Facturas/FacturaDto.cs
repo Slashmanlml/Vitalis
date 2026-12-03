@@ -5,6 +5,12 @@ public class FacturaDto
     public int Id { get; set; }
     public int PacienteId { get; set; }
     public string PacienteNombre { get; set; } = string.Empty;
+    /// <summary>Atención facturada (null en facturas anteriores al vínculo con el turno).</summary>
+    public int? TurnoId { get; set; }
+    public DateTime? TurnoFechaHora { get; set; }
+    public string? ProfesionalNombre { get; set; }
+    public int? ObraSocialId { get; set; }
+    public string? ObraSocialNombre { get; set; }
     public DateTime Fecha { get; set; }
     public decimal Total { get; set; }
     public string Estado { get; set; } = string.Empty;
@@ -34,6 +40,9 @@ public class PagoDto
 
 public class CrearFacturaDto
 {
+    /// <summary>Turno atendido que se factura. El paciente y la cobertura salen del turno.</summary>
+    public int TurnoId { get; set; }
+    /// <summary>Se ignora: el paciente es el del turno (AGENTS.md, regla 6).</summary>
     public int PacienteId { get; set; }
     public string? Observaciones { get; set; }
     public List<CrearFacturaDetalleDto> Detalles { get; set; } = new();
@@ -43,7 +52,20 @@ public class CrearFacturaDetalleDto
 {
     public int PrestacionId { get; set; }
     public int Cantidad { get; set; } = 1;
+    /// <summary>Se ignora: el precio sale de la prestación cargada en el sistema.</summary>
     public decimal PrecioUnitario { get; set; }
+}
+
+/// <summary>Turno atendido que todavía no tiene factura.</summary>
+public class TurnoSinFacturarDto
+{
+    public int TurnoId { get; set; }
+    public DateTime FechaHora { get; set; }
+    public int PacienteId { get; set; }
+    public string PacienteNombre { get; set; } = string.Empty;
+    public string ProfesionalNombre { get; set; } = string.Empty;
+    public int ObraSocialId { get; set; }
+    public string ObraSocialNombre { get; set; } = string.Empty;
 }
 
 public class RegistrarPagoDto

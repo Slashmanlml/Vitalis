@@ -5,12 +5,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProfesionalService } from '../services/profesional.service';
 import { EspecialidadService } from '../services/especialidad.service';
+import { UsuarioService } from '../services/usuario.service';
 import { UploadService } from '../services/upload.service';
 import { Profesional, CrearProfesional, EditarProfesional } from '../models/profesional.model';
 import { Especialidad } from '../models/especialidad.model';
+import { Usuario } from '../models/usuario.model';
 import { ToastService } from '../services/toast.service';
-import { environment } from '../../environments/environment';
-import { puedeEditar } from '../utils/permisos';
+import { puedeEditar, rolActual } from '../utils/permisos';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -25,8 +26,10 @@ import { puedeEditar } from '../utils/permisos';
 })
 export class ProfesionalesComponent implements OnInit {
   puedeEditar = puedeEditar('profesionales');
+  esAdmin = rolActual() === 'Administrador';
   profesionales: Profesional[] = [];
   especialidades: Especialidad[] = [];
+  usuariosPorEmail = new Map<string, Usuario>();
   showModal: boolean = false;
   editMode: boolean = false;
   selectedProfesional: Profesional | null = null;
@@ -40,6 +43,7 @@ export class ProfesionalesComponent implements OnInit {
     public archivos: ArchivosService,
     private profesionalService: ProfesionalService,
     private especialidadService: EspecialidadService,
+    private usuarioService: UsuarioService,
     private uploadService: UploadService,
     private toastService: ToastService,
     private cdr: ChangeDetectorRef
@@ -48,20 +52,49 @@ export class ProfesionalesComponent implements OnInit {
   ngOnInit() {
     this.cargarProfesionales();
     this.cargarEspecialidades();
+    if (this.esAdmin) {
+      this.cargarUsuarios();
+    }
   }
 
   cargarProfesionales() {
-    this.profesionalService.obtenerTodos().subscribe(data => {
-      this.profesionales = data;
-      this.cdr.detectChanges();
+    this.profesionalService.obtenerTodos().subscribe({
+      next: data => {
+        this.profesionales = data;
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al cargar profesionales', err)
     });
   }
 
   cargarEspecialidades() {
-    this.especialidadService.obtenerTodas().subscribe(data => {
-      this.especialidades = data;
-      this.cdr.detectChanges();
+    this.especialidadService.obtenerTodas().subscribe({
+      next: data => {
+        this.especialidades = data;
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al cargar especialidades', err)
     });
+  }
+
+  cargarUsuarios() {
+    this.usuarioService.obtenerTodos().subscribe({
+      next: usuarios => {
+        this.usuariosPorEmail.clear();
+        for (const u of usuarios) {
+          if (u.email) {
+            this.usuariosPorEmail.set(u.email.toLowerCase(), u);
+          }
+        }
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al cargar usuarios vinculados', err)
+    });
+  }
+
+  usuarioVinculado(p: Profesional): Usuario | null {
+    if (!p.email) return null;
+    return this.usuariosPorEmail.get(p.email.toLowerCase()) ?? null;
   }
 
   abrirNuevo() {
@@ -87,11 +120,23 @@ export class ProfesionalesComponent implements OnInit {
     return !!this.touched[field] && !this.isFieldValid(field);
   }
 
+  matriculaDuplicada(): boolean {
+    const mat = (this.form.matricula || '').trim().toLowerCase();
+    if (!mat) return false;
+    return this.profesionales.some(p =>
+      (!this.editMode || p.id !== this.selectedProfesional?.id)
+      && (p.matricula || '').trim().toLowerCase() === mat
+    );
+  }
+
   isFieldValid(field: string): boolean {
     switch (field) {
       case 'nombre': return !!this.form.nombre && this.form.nombre.trim().length >= 2;
       case 'apellido': return !!this.form.apellido && this.form.apellido.trim().length >= 2;
-      case 'matricula': return !!this.form.matricula && /^[a-zA-Z0-9-\s]{4,15}$/.test(this.form.matricula);
+      case 'matricula':
+        return !!this.form.matricula
+          && /^[a-zA-Z0-9-\s]{4,15}$/.test(this.form.matricula)
+          && !this.matriculaDuplicada();
       case 'email': return !!this.form.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email);
       case 'especialidadId': return !!this.form.especialidadId && this.form.especialidadId > 0;
       default: return true;
@@ -125,6 +170,7 @@ export class ProfesionalesComponent implements OnInit {
       case 'matricula':
         if (!this.form.matricula) return 'La matrícula es requerida';
         if (!/^[a-zA-Z0-9-\s]{4,15}$/.test(this.form.matricula)) return 'La matrícula debe tener entre 4 y 15 caracteres alfanuméricos';
+        if (this.matriculaDuplicada()) return 'Ya existe un médico registrado con esa matrícula';
         return '';
       case 'email':
         if (!this.form.email) return 'El email es requerido';
@@ -188,7 +234,7 @@ export class ProfesionalesComponent implements OnInit {
           this.cdr.detectChanges();
         },
         error: (err) => {
-          this.toastService.error('Error al subir la imagen');
+          console.error('Error al subir la imagen', err);
         }
       });
     }

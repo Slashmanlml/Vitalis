@@ -51,6 +51,16 @@ public class PrescripcionService : IPrescripcionService
 
     public async Task<List<PrescripcionDto>> ObtenerPorPacienteAsync(int pacienteId)
     {
+        // Las recetas son datos de salud: leerlas queda registrado (03/12).
+        await _context.RegistrarAccesoAsync("prescripciones", pacienteId.ToString(),
+            $"Consulta de las recetas del paciente {pacienteId}");
+        return await RecetasDelPacienteAsync(pacienteId);
+    }
+
+    /// <summary>La consulta en sí, sin registrar el acceso (lo usa la lista de recientes
+    /// de la propia médica, que no abre la historia de nadie).</summary>
+    private async Task<List<PrescripcionDto>> RecetasDelPacienteAsync(int pacienteId)
+    {
         return await _context.Prescripciones
             .Include(p => p.Paciente)
             .Include(p => p.Profesional)
@@ -72,13 +82,36 @@ public class PrescripcionService : IPrescripcionService
                     Id = d.Id,
                     MedicamentoId = d.MedicamentoId,
                     MedicamentoNombre = d.Medicamento.Nombre,
+                    MedicamentoPresentacion = d.Medicamento.Presentacion,
                     Dosis = d.Dosis,
                     Frecuencia = d.Frecuencia,
                     Duracion = d.Duracion,
-                    Indicaciones = d.Indicaciones
+                    Indicaciones = d.Indicaciones,
+                    Cantidad = d.Cantidad
                 }).ToList()
             })
             .ToListAsync();
+    }
+
+    /// <summary>
+    /// Las últimas recetas que emitió el médico de la sesión (03/12): la pantalla
+    /// de recetas abre con ellas en vez de quedar vacía. El médico sale del
+    /// token; un usuario sin ficha profesional no tiene recetas propias.
+    /// </summary>
+    public async Task<List<PrescripcionDto>> ObtenerMisRecientesAsync(int cantidad = 20)
+    {
+        var miProfesionalId = await _usuarioActual.ObtenerProfesionalIdAsync();
+        if (miProfesionalId is null) return new();
+        var ids = await _context.Prescripciones.AsNoTracking()
+            .Where(p => p.ProfesionalId == miProfesionalId)
+            .OrderByDescending(p => p.Fecha).ThenByDescending(p => p.Id)
+            .Take(Math.Clamp(cantidad, 1, 100))
+            .Select(p => new { p.Id, p.PacienteId })
+            .ToListAsync();
+        var resultado = new List<PrescripcionDto>();
+        foreach (var pacienteId in ids.Select(i => i.PacienteId).Distinct())
+            resultado.AddRange((await RecetasDelPacienteAsync(pacienteId)).Where(r => ids.Any(i => i.Id == r.Id)));
+        return resultado.OrderByDescending(r => r.Fecha).ThenByDescending(r => r.Id).ToList();
     }
 
     public async Task<PrescripcionDto?> ObtenerPorIdAsync(int id)
@@ -103,10 +136,12 @@ public class PrescripcionService : IPrescripcionService
                     Id = d.Id,
                     MedicamentoId = d.MedicamentoId,
                     MedicamentoNombre = d.Medicamento.Nombre,
+                    MedicamentoPresentacion = d.Medicamento.Presentacion,
                     Dosis = d.Dosis,
                     Frecuencia = d.Frecuencia,
                     Duracion = d.Duracion,
-                    Indicaciones = d.Indicaciones
+                    Indicaciones = d.Indicaciones,
+                    Cantidad = d.Cantidad
                 }).ToList()
             })
             .FirstOrDefaultAsync();
@@ -126,6 +161,11 @@ public class PrescripcionService : IPrescripcionService
 
         foreach (var detalle in dto.Detalles)
         {
+            if (detalle.Cantidad is < 1 or > 99)
+            {
+                throw new ValidationException("La cantidad de envases va de 1 a 99.");
+            }
+
             var medicamentoExiste = await _context.Medicamentos.AnyAsync(m => m.Id == detalle.MedicamentoId);
             if (!medicamentoExiste)
             {
@@ -149,7 +189,8 @@ public class PrescripcionService : IPrescripcionService
                 Dosis = d.Dosis,
                 Frecuencia = d.Frecuencia,
                 Duracion = d.Duracion,
-                Indicaciones = d.Indicaciones
+                Indicaciones = d.Indicaciones,
+                Cantidad = d.Cantidad
             }).ToList()
         };
 

@@ -118,18 +118,36 @@ public class NotificacionesPorRolIntegrationTests : IClassFixture<TestFactory>
         (await facturacion.GetAsync("/api/EmailLogs")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>
+    /// La bitácora de correos es un registro: nadie, ni el Administrador, agrega
+    /// correos a mano ni los borra (H-26). Antes existían "simular" y "eliminar".
+    /// </summary>
     [Fact]
-    public async Task Solo_el_Administrador_puede_simular_correos()
+    public async Task Nadie_puede_agregar_ni_borrar_correos_de_la_bitacora()
     {
-        var recepcion = await EntrarComoAsync(CorreosDemo.Recepcion, "Recepcion123!");
+        var admin = await EntrarComoAsync(CorreosDemo.Administrador, "Admin123!");
 
-        var respuesta = await recepcion.PostAsJsonAsync("/api/EmailLogs/simular", new SimularEmailDto
+        var alta = await admin.PostAsJsonAsync("/api/EmailLogs/simular", new { Destinatario = "p@example.com", TipoNotificacion = EventoNotificacion.TurnoCreado });
+        alta.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+
+        int id;
+        using (var scope = _factory.Services.CreateScope())
         {
-            Destinatario = "p@example.com",
-            TipoNotificacion = EventoNotificacion.TurnoCreado
-        });
+            var ctx = scope.ServiceProvider.GetRequiredService<VitalisDbContext>();
+            var log = new EmailLog { Destinatario = "x@example.com", Asunto = "bitacora", Cuerpo = "-", Evento = EventoNotificacion.TurnoCreado };
+            ctx.EmailLogs.Add(log);
+            await ctx.SaveChangesAsync();
+            id = log.Id;
+        }
 
-        respuesta.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var baja = await admin.DeleteAsync($"/api/EmailLogs/{id}");
+        baja.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<VitalisDbContext>();
+            (await ctx.EmailLogs.AnyAsync(e => e.Id == id)).Should().BeTrue("el correo sigue en la bitácora");
+        }
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+import { MigasService } from '../shared/migas';
 import { ArchivoSeguroPipe } from '../shared/archivo-seguro.pipe';
 import { ArchivosService } from '../services/archivos.service';
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
@@ -17,7 +18,8 @@ import { ConsultaMedica, Antecedente, Alergia } from '../models/consulta.model';
 import { Prescripcion } from '../models/prescripcion.model';
 import { ObraSocial } from '../models/obra-social.model';
 import { rolActual } from '../utils/permisos';
-import { environment } from '../../environments/environment';
+import { puedeVer } from '../utils/accesos';
+import { nivelSeveridad } from '../utils/alergias';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -67,11 +69,35 @@ export class PacienteFichaComponent implements OnInit {
     private obraSocialService: ObraSocialService,
     private uploadService: UploadService,
     private toastService: ToastService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private migas: MigasService
   ) {}
 
   get esMedico(): boolean {
     return rolActual() === 'Medico';
+  }
+
+  get puedeVerHistoria(): boolean {
+    return puedeVer('historia-clinica');
+  }
+
+  get puedeVerRecetas(): boolean {
+    return puedeVer('prescripciones');
+  }
+
+  irAHistoriaClinica(): void {
+    this.router.navigate(['/dashboard/historia-clinica'], { queryParams: { pacienteId: this.pacienteId } });
+  }
+
+  irAPrescripciones(): void {
+    this.router.navigate(['/dashboard/prescripciones'], { queryParams: { pacienteId: this.pacienteId } });
+  }
+
+  claseSeveridad(sev?: string): string {
+    const n = nivelSeveridad(sev);
+    if (n === 2) return 'sev-alta';
+    if (n === 1) return 'sev-media';
+    return 'sev-baja';
   }
 
   ngOnInit(): void {
@@ -94,6 +120,7 @@ export class PacienteFichaComponent implements OnInit {
     this.pacienteService.obtenerPorId(this.pacienteId).subscribe({
       next: (data) => {
         this.paciente = data;
+        this.migas.detalle.set(`${data.apellido}, ${data.nombre}`);
         this.cargando = false;
         this.cdr.detectChanges();
       },
@@ -239,6 +266,12 @@ export class PacienteFichaComponent implements OnInit {
     this.touched[field] = true;
   }
 
+  requiereNumeroAfiliado(): boolean {
+    if (!this.editForm.obraSocialId) return false;
+    const os = this.obrasSociales.find(o => o.id === Number(this.editForm.obraSocialId));
+    return !!os && (os.codigo || '').toUpperCase() !== 'PART';
+  }
+
   isFieldInvalid(field: string): boolean {
     return !!this.touched[field] && !this.isFieldValid(field);
   }
@@ -255,6 +288,8 @@ export class PacienteFichaComponent implements OnInit {
         const cleanTel = this.editForm.telefono.replace(/[^\d]/g, '');
         return cleanTel.length >= 6 && cleanTel.length <= 15;
       }
+      case 'numeroAfiliado':
+        return !this.requiereNumeroAfiliado() || !!(this.editForm.numeroAfiliado && this.editForm.numeroAfiliado.trim());
       default: return true;
     }
   }
@@ -263,7 +298,8 @@ export class PacienteFichaComponent implements OnInit {
     return this.isFieldValid('nombre') &&
            this.isFieldValid('apellido') &&
            this.isFieldValid('email') &&
-           this.isFieldValid('telefono');
+           this.isFieldValid('telefono') &&
+           this.isFieldValid('numeroAfiliado');
   }
 
   getFieldError(field: string): string {
@@ -289,12 +325,17 @@ export class PacienteFichaComponent implements OnInit {
         }
         return '';
       }
+      case 'numeroAfiliado':
+        if (this.requiereNumeroAfiliado() && !(this.editForm.numeroAfiliado && this.editForm.numeroAfiliado.trim())) {
+          return 'El número de afiliado es obligatorio para esta obra social';
+        }
+        return '';
       default: return '';
     }
   }
 
   guardarEdicion(): void {
-    ['nombre', 'apellido', 'email', 'telefono'].forEach(f => this.touched[f] = true);
+    ['nombre', 'apellido', 'email', 'telefono', 'numeroAfiliado'].forEach(f => this.touched[f] = true);
     if (!this.isFormValid()) return;
 
     this.pacienteService.editar(this.pacienteId, this.editForm).subscribe({

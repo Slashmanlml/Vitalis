@@ -1,0 +1,3 @@
+# Vitalis maneja datos de salud: ninguna página debe aparecer en buscadores.
+User-agent: *
+Disallow: /

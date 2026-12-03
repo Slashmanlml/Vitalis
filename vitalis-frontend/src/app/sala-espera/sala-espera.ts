@@ -1,9 +1,13 @@
+import { nombrePublico } from '../utils/nombre-publico';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { TurnoService } from '../services/turno.service';
 import { Turno } from '../models/turno.model';
 import { esDelDiaLocal } from '../utils/fechas';
+import { ROLES_PANTALLA_SALA } from '../guards/auth.guard';
+import { rolActual } from '../utils/permisos';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -25,9 +29,22 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
   showCallAlert: boolean = false;
   pacienteLlamado: Turno | null = null;
   private pollingInterval: any;
+
+  /** La pantalla de la tele la maneja recepción (y administración). */
+  readonly puedeAbrirPantalla = ROLES_PANTALLA_SALA.includes(rolActual());
+  /** La médica atiende desde la pantalla de atención; recepción solo llama. */
+  readonly esMedico = rolActual() === 'Medico';
+  /** El aviso a pantalla completa se ve desde la sala: nombre e inicial del apellido, sin cobertura (Ley 25.326). */
+  readonly nombrePublico = nombrePublico;
+
+  /** El estado como se lee (el backend lo guarda sin tilde: "En Atencion"). */
+  etiquetaEstado(estado: string): string {
+    return ({ 'Solicitado': 'Sin confirmar', 'Confirmado': 'Confirmado', 'En Espera': 'En sala', 'En Atencion': 'En consulta', 'Atendido': 'Atendido', 'Cancelado': 'Cancelado', 'Ausente': 'No vino' } as Record<string, string>)[estado] ?? estado;
+  }
   private relojInterval: any;
 
   constructor(
+    private router: Router,
     private turnoService: TurnoService,
     private cdr: ChangeDetectorRef
   ) {}
@@ -63,7 +80,7 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
   }
 
   cargarTurnos() {
-    this.turnoService.obtenerTodos().subscribe({
+    this.turnoService.obtenerDeHoy().subscribe({
       next: (data) => {
         const ahora = new Date();
         const nuevosTurnos = (data || [])
@@ -98,6 +115,11 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
       this.pacienteLlamado = null;
       this.cdr.detectChanges();
     }, 7000);
+  }
+
+  /** Abre la pantalla de la sala en otra ventana, para llevarla a la tele o al proyector. */
+  abrirPantallaSala() {
+    window.open('/pantalla-sala', 'vitalis-pantalla-sala');
   }
 
   cerrarLlamadoManual() {
@@ -166,12 +188,32 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
       profesionalId: turno.profesionalId,
       obraSocialId: turno.obraSocialId,
       fechaHora: turno.fechaHora,
-      confirmado: true,
+      confirmado: nuevoEstado === 'Ausente' || nuevoEstado === 'Cancelado' ? turno.confirmado : true,
       estado: nuevoEstado
     }).subscribe({
       next: () => this.cargarTurnos(),
       error: (err) => console.error('Error al cambiar estado de turno:', err)
     });
+  }
+
+  /** Igual que el servidor: solo un turno sin llegada cuya hora ya pasó. */
+  puedeMarcarAusente(turno: Turno): boolean {
+    return (turno.estado === 'Solicitado' || turno.estado === 'Confirmado')
+      && new Date(turno.fechaHora).getTime() < Date.now();
+  }
+
+  marcarAusente(turno: Turno) {
+    if (!confirm(`¿Registrar que ${turno.pacienteNombre} no vino al turno?`)) return;
+    this.cambiarEstado(turno, 'Ausente');
+  }
+
+  /**
+   * Abre la atención del turno. Antes había un botón "Finalizar" que marcaba
+   * Atendido sin registrar la consulta (H-15/H-37); ahora el turno se cierra
+   * desde la atención, al guardar la consulta.
+   */
+  atender(turno: Turno) {
+    this.router.navigate(['/dashboard/atencion', turno.id]);
   }
 
   // Cálculo de tiempo transcurrido y demoras

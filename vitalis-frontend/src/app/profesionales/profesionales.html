@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <h1>Médicos</h1>
-      <p>Administre los médicos y sus especialidades</p>
+      <p>Administrá los médicos, sus matrículas y especialidades</p>
     </div>
     <button *ngIf="puedeEditar" class="btn-primary" (click)="abrirNuevo()">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -18,11 +18,10 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Nombre</th>
-          <th>Apellido</th>
-          <th>Matrícula</th>
-          <th>Email</th>
+          <th>Médico</th>
           <th>Especialidad</th>
+          <th>Correo</th>
+          <th *ngIf="esAdmin">Acceso al sistema</th>
           <th>Estado</th>
           <th *ngIf="puedeEditar">Acciones</th>
         </tr>
@@ -35,13 +34,22 @@
               <div *ngIf="!p.fotoUrl" class="doctor-avatar-table-placeholder">
                 {{ p.nombre.charAt(0) }}{{ p.apellido.charAt(0) }}
               </div>
-              <span class="cell-primary">{{ p.nombre }}</span>
+              <div class="persona">
+                <span class="cell-primary">{{ p.apellido }}, {{ p.nombre }}</span>
+                <span class="sub">Matrícula {{ p.matricula }}</span>
+              </div>
             </div>
           </td>
-          <td>{{ p.apellido }}</td>
-          <td><span class="badge-dni">{{ p.matricula }}</span></td>
-          <td>{{ p.email }}</td>
           <td><span class="badge-specialty">{{ p.especialidadNombre }}</span></td>
+          <td class="correo">{{ p.email || 'Sin correo' }}</td>
+          <td *ngIf="esAdmin">
+            <span class="badge-usuario" *ngIf="usuarioVinculado(p) as uv; else sinUsuario" [title]="uv.email">
+              {{ uv.activo ? 'Cuenta activa' : 'Cuenta inactiva' }}
+            </span>
+            <ng-template #sinUsuario>
+              <span class="badge-sin-usuario">Sin usuario</span>
+            </ng-template>
+          </td>
           <td>
             <span class="status-badge" [ngClass]="p.activo ? 'status-success' : 'status-danger'">
               {{ p.activo ? 'Activo' : 'Inactivo' }}
@@ -57,7 +65,7 @@
           </td>
         </tr>
         <tr *ngIf="profesionales.length === 0">
-          <td [attr.colspan]="puedeEditar ? 7 : 6" class="empty-state">No hay profesionales registrados</td>
+          <td [attr.colspan]="(puedeEditar ? 5 : 4) + (esAdmin ? 1 : 0)" class="empty-state">No hay profesionales registrados</td>
         </tr>
       </tbody>
     </table>

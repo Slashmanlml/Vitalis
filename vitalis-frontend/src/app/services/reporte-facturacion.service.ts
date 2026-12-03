@@ -56,15 +56,41 @@ export interface ReporteLiquidacionesPorPeriodo {
   porProfesional: LiquidacionProfesionalItem[];
 }
 
+/** Cuenta de una obra social en el período: lo facturado, lo cobrado de eso y lo que debe. */
+export interface CuentaObraSocialItem {
+  obraSocialId: number | null;
+  obraSocialNombre: string;
+  cantidadFacturas: number;
+  facturado: number;
+  cobrado: number;
+  pendiente: number;
+}
+
+/**
+ * Informe financiero con dos lecturas que no se mezclan (H-23): DEVENGADO (lo
+ * facturado en el período y cuánto de eso se cobró) y CAJA (todo lo que entró
+ * en el período). Conciliación: facturado = cobrado de lo facturado + pendiente.
+ */
 export interface ResumenFinanciero {
   periodoDesde: string;
   periodoHasta: string;
   totalFacturado: number;
-  totalCobrado: number;
+  cantidadFacturas: number;
+  cobradoDeLoFacturado: number;
   saldoPendiente: number;
-  totalLiquidado: number;
-  margenBruto: number;
   tasaCobranzaPorcentaje: number;
+  ingresosDeCaja: number;
+  ingresosDeFacturasAnteriores: number;
+  cantidadPagos: number;
+  totalLiquidado: number;
+  cantidadLiquidaciones: number;
+  resultadoDelPeriodo: number;
+  atencionesSinFacturar: number;
+  porObraSocial: CuentaObraSocialItem[];
+  /** Compatibilidad: caja del período. */
+  totalCobrado: number;
+  /** Compatibilidad: resultado del período. */
+  margenBruto: number;
   topObrasSociales: FacturacionPorObraSocialItem[];
   mediosPago: CobranzaPorMedioPagoItem[];
   topLiquidacionesProfesionales: LiquidacionProfesionalItem[];

@@ -18,6 +18,10 @@ public class PrescripcionesController : ControllerBase
     private readonly IPrescripcionService _service;
     public PrescripcionesController(IPrescripcionService service) => _service = service;
 
+    /// <summary>Las últimas recetas que emitió el médico de la sesión.</summary>
+    [HttpGet("mis-recientes")]
+    public async Task<IActionResult> MisRecientes() => Ok(await _service.ObtenerMisRecientesAsync());
+
     [HttpGet("paciente/{pacienteId}")]
     public async Task<IActionResult> GetByPaciente(int pacienteId)
     {

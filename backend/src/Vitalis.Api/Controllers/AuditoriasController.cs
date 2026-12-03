@@ -50,6 +50,7 @@ public class AuditoriasController : ControllerBase
         [FromQuery] string? tabla = null,
         [FromQuery] DateTime? desde = null,
         [FromQuery] DateTime? hasta = null,
+        [FromQuery] int? pacienteId = null,
         [FromQuery] int pagina = 1,
         [FromQuery] int tamanio = 50)
     {
@@ -67,6 +68,9 @@ public class AuditoriasController : ControllerBase
             query = query.Where(a => (a.UsuarioEmail != null && a.UsuarioEmail.ToLower().Contains(t)) || a.ClavePrimaria == t);
         }
 
+        if (pacienteId is int pid)
+            query = await FiltrarPorPacienteAsync(query, pid);
+
         var total = await query.CountAsync();
         var items = await query
             .OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id)
@@ -82,6 +86,7 @@ public class AuditoriasController : ControllerBase
             })
             .ToListAsync();
         foreach (var i in items) i.ContenidoClinicoOculto = TablasClinicas.Contains(i.Tabla);
+        await CompletarPacientesAsync(items);
 
         var tablas = await _context.Auditorias.Select(a => a.Tabla).Distinct().OrderBy(x => x).ToListAsync();
 
@@ -96,7 +101,7 @@ public class AuditoriasController : ControllerBase
         if (a == null) return NotFound();
 
         var esClinica = TablasClinicas.Contains(a.Tabla);
-        return Ok(new AuditoriaDto
+        var dto = new AuditoriaDto
         {
             Id = a.Id,
             UsuarioEmail = a.UsuarioEmail,
@@ -110,6 +115,130 @@ public class AuditoriasController : ControllerBase
             ValoresAnteriores = esClinica ? null : a.ValoresAnteriores,
             ValoresNuevos = esClinica ? null : a.ValoresNuevos,
             ContenidoClinicoOculto = esClinica
-        });
+        };
+        await CompletarPacientesAsync(new List<AuditoriaDto> { dto });
+        return Ok(dto);
+    }
+
+    /// <summary>
+    /// Auditoría de seguridad de las cuentas en un período (por defecto, los
+    /// últimos 30 días): ingresos, intentos fallidos, bloqueos, cambios de
+    /// contraseña, altas, bajas y cambios de rol. Los intentos con un correo que
+    /// no existe no quedan acá (no hay cuenta a la cual atribuirlos): los
+    /// registra el log de la aplicación.
+    /// </summary>
+    [HttpGet("seguridad")]
+    public async Task<ActionResult<ResumenSeguridadDto>> Seguridad([FromQuery] DateTime? desde = null, [FromQuery] DateTime? hasta = null)
+    {
+        var fin = DateTime.SpecifyKind((hasta ?? DateTime.UtcNow.Date).Date.AddDays(1), DateTimeKind.Utc);
+        var inicio = DateTime.SpecifyKind((desde ?? fin.AddDays(-30)).Date, DateTimeKind.Utc);
+        if (inicio >= fin) return BadRequest(new { mensaje = "La fecha \"desde\" tiene que ser anterior a \"hasta\"." });
+
+        var registros = await _context.Auditorias.AsNoTracking()
+            .Where(a => a.Tabla == "usuarios" && a.Fecha >= inicio && a.Fecha < fin)
+            .OrderByDescending(a => a.Fecha)
+            .Select(a => new { a.Fecha, a.Accion, a.ClavePrimaria, a.UsuarioEmail, a.ValoresAnteriores, a.ValoresNuevos })
+            .ToListAsync();
+        var cuentas = await _context.Usuarios.AsNoTracking().ToDictionaryAsync(u => u.Id.ToString(), u => u.Email);
+
+        var r = new ResumenSeguridadDto { Desde = inicio, Hasta = fin.AddDays(-1) };
+        foreach (var a in registros)
+        {
+            var cuenta = cuentas.GetValueOrDefault(a.ClavePrimaria) ?? $"Cuenta N.º {a.ClavePrimaria}";
+            foreach (var (tipo, detalle) in Vitalis.Infrastructure.Services.ClasificadorSeguridad.Clasificar(a.Accion, a.ValoresAnteriores, a.ValoresNuevos))
+            {
+                r.Eventos.Add(new EventoSeguridadDto
+                {
+                    Fecha = a.Fecha, Tipo = tipo, Cuenta = cuenta, Detalle = detalle,
+                    Autor = tipo is "Ingreso" or "IntentoFallido" or "Bloqueo" ? null : a.UsuarioEmail
+                });
+            }
+        }
+        r.Ingresos = r.Eventos.Count(e => e.Tipo == "Ingreso");
+        r.IntentosFallidos = r.Eventos.Count(e => e.Tipo == "IntentoFallido");
+        r.CuentasBloqueadas = r.Eventos.Count(e => e.Tipo == "Bloqueo");
+        r.CambiosDeContrasena = r.Eventos.Count(e => e.Tipo == "CambioDeContrasena");
+        r.Desactivaciones = r.Eventos.Count(e => e.Tipo == "Desactivacion");
+        r.Reactivaciones = r.Eventos.Count(e => e.Tipo == "Reactivacion");
+        r.CambiosDeRol = r.Eventos.Count(e => e.Tipo == "CambioDeRol");
+        r.Eventos = r.Eventos.Take(300).ToList();
+        return Ok(r);
+    }
+
+    // ── Sobre qué paciente (H-29) ─────────────────────────────────────────
+    // El registro guarda tabla + clave, no el paciente. Para responder "quién
+    // tocó o miró los datos de este paciente" se resuelve por tabla. Las
+    // lecturas de historia clínica (CONSULTAR) guardan como clave el id del
+    // PACIENTE, no el de una consulta.
+
+    private const string Lectura = "CONSULTAR";
+
+    private async Task<IQueryable<Vitalis.Domain.Entities.Auditoria>> FiltrarPorPacienteAsync(
+        IQueryable<Vitalis.Domain.Entities.Auditoria> query, int pacienteId)
+    {
+        var clave = pacienteId.ToString();
+        var turnos = await _context.Turnos.Where(t => t.PacienteId == pacienteId).Select(t => t.Id.ToString()).ToListAsync();
+        var consultas = await _context.ConsultasMedicas.Where(c => c.PacienteId == pacienteId).Select(c => c.Id.ToString()).ToListAsync();
+        var recetas = await _context.Prescripciones.Where(r => r.PacienteId == pacienteId).Select(r => r.Id.ToString()).ToListAsync();
+        var facturas = await _context.Facturas.Where(f => f.PacienteId == pacienteId).Select(f => f.Id.ToString()).ToListAsync();
+        var alergias = await _context.Alergias.Where(a => a.PacienteId == pacienteId).Select(a => a.Id.ToString()).ToListAsync();
+        var antecedentes = await _context.AntecedentesClinicos.Where(a => a.PacienteId == pacienteId).Select(a => a.Id.ToString()).ToListAsync();
+
+        // Las lecturas (CONSULTAR) de consultas, recetas, alergias y antecedentes
+        // guardan como clave el id del PACIENTE; el resto, el id del registro.
+        return query.Where(a =>
+            (a.Accion == Lectura && a.ClavePrimaria == clave) ||
+            (a.Tabla == "pacientes" && a.ClavePrimaria == clave) ||
+            (a.Tabla == "turnos" && turnos.Contains(a.ClavePrimaria)) ||
+            (a.Accion != Lectura && a.Tabla == "consultas_medicas" && consultas.Contains(a.ClavePrimaria)) ||
+            (a.Accion != Lectura && a.Tabla == "prescripciones" && recetas.Contains(a.ClavePrimaria)) ||
+            (a.Tabla == "facturas" && facturas.Contains(a.ClavePrimaria)) ||
+            (a.Accion != Lectura && a.Tabla == "alergias" && alergias.Contains(a.ClavePrimaria)) ||
+            (a.Accion != Lectura && a.Tabla == "antecedentes_clinicos" && antecedentes.Contains(a.ClavePrimaria)));
+    }
+
+    /// <summary>Completa paciente (id y nombre) en los registros donde se puede
+    /// saber. Una consulta por tabla, no una por registro.</summary>
+    private async Task CompletarPacientesAsync(List<AuditoriaDto> items)
+    {
+        static List<int> Ids(IEnumerable<AuditoriaDto> xs) =>
+            xs.Select(x => int.TryParse(x.ClavePrimaria, out var n) ? n : (int?)null).Where(n => n.HasValue).Select(n => n!.Value).Distinct().ToList();
+
+        var paciente = new Dictionary<AuditoriaDto, int>();
+        void Asignar(IEnumerable<AuditoriaDto> xs, Dictionary<int, int> mapa)
+        {
+            foreach (var x in xs)
+                if (int.TryParse(x.ClavePrimaria, out var id) && mapa.TryGetValue(id, out var p)) paciente[x] = p;
+        }
+
+        var porTabla = items.GroupBy(i => i.Accion == Lectura ? "lectura" : i.Tabla).ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var (tabla, xs) in porTabla)
+        {
+            var ids = Ids(xs);
+            if (ids.Count == 0) continue;
+            Dictionary<int, int>? mapa = tabla switch
+            {
+                "lectura" or "pacientes" => ids.ToDictionary(i => i, i => i),
+                "turnos" => await _context.Turnos.Where(t => ids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.PacienteId),
+                "consultas_medicas" => await _context.ConsultasMedicas.Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.PacienteId),
+                "prescripciones" => await _context.Prescripciones.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.PacienteId),
+                "facturas" => await _context.Facturas.Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.PacienteId),
+                "alergias" => await _context.Alergias.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.PacienteId),
+                "antecedentes_clinicos" => await _context.AntecedentesClinicos.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.PacienteId),
+                _ => null
+            };
+            if (mapa != null) Asignar(xs, mapa);
+        }
+
+        var pacienteIds = paciente.Values.Distinct().ToList();
+        if (pacienteIds.Count == 0) return;
+        var nombres = await _context.Pacientes.Where(p => pacienteIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Apellido + ", " + p.Nombre);
+        foreach (var (item, pid) in paciente)
+        {
+            // Si el paciente ya no existe (baja), se informa el id igual.
+            item.PacienteId = pid;
+            item.PacienteNombre = nombres.GetValueOrDefault(pid);
+        }
     }
 }

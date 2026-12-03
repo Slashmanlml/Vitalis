@@ -1,4 +1,34 @@
+.ayuda-campo {
+  display: block;
+  margin-top: 4px;
+  font-size: .78rem;
+  color: var(--text-muted);
+}
 
+.aviso-duplicado {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--color-warning);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: .84rem;
+}
+
+.btn-accion {
+  padding: 4px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-primary);
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-accion:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.btn-accion-danger { color: var(--color-danger); }
+.btn-accion-danger:hover { border-color: var(--color-danger); color: var(--color-danger); }
 
 /* Responsividad */
 @media (max-width: 768px) {

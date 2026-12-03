@@ -1,12 +1,15 @@
 import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ReporteService, EstadisticasGenerales, ConteoPorCategoria } from '../services/reporte.service';
+import { ReporteService, EstadisticasGenerales, ConteoPorCategoria, ReporteAgenda } from '../services/reporte.service';
+import { Variacion, etiquetaPeriodo, variacion, variacionEnPuntos } from '../utils/variacion';
 import { ReporteFacturacionService, ResumenFinanciero, FacturacionPorObraSocialItem, CobranzaPorMedioPagoItem, LiquidacionProfesionalItem } from '../services/reporte-facturacion.service';
 import { ProfesionalService } from '../services/profesional.service';
 import { PacienteService } from '../services/paciente.service';
 import { ObraSocialService } from '../services/obra-social.service';
 import { CsvExportService } from '../services/csv-export.service';
+import { PrintService } from '../services/print.service';
+import { RouterModule } from '@angular/router';
 import { Profesional } from '../models/profesional.model';
 import { Paciente } from '../models/paciente.model';
 import { ObraSocial } from '../models/obra-social.model';
@@ -46,14 +49,24 @@ type PestanaReporte = 'agenda' | 'financiero';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-reportes',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './reportes.html',
   styleUrls: ['./reportes.css']
 })
 export class ReportesComponent implements OnInit {
   pestanaActiva: PestanaReporte = 'agenda';
 
-  // --- Reporte Agenda (existente) ---
+  // --- Reporte de agenda por período (H-25) ---
+  reporteAgenda: ReporteAgenda | null = null;
+  cargandoAgenda = false;
+  desdeAgenda = '';
+  hastaAgenda = '';
+  barrasCobertura: Barra[] = [];
+  barrasDemanda: Barra[] = [];
+  /** Comparaciones con el período anterior, calculadas al llegar los datos. */
+  comparacion: Record<'atendidos' | 'pacientes' | 'ocupacion' | 'sinAtender' | 'cancelados', Variacion> | null = null;
+
+  // --- Evolución mensual (todo el historial) ---
   estadisticas: EstadisticasGenerales | null = null;
 
   // Las barras se calculan UNA VEZ, al llegar los datos, y la plantilla itera
@@ -64,9 +77,6 @@ export class ReportesComponent implements OnInit {
   // función devuelve un array NUEVO cada vez: Angular veía una lista distinta,
   // destruía el DOM de las barras y lo reconstruía; reconstruirlo disparaba otro
   // ciclo, que volvía a llamar la función. La pantalla de reportes se trababa.
-  barrasEspecialidad: Barra[] = [];
-  barrasObraSocial: Barra[] = [];
-  barrasProfesional: Barra[] = [];
   cargando = true;
 
   profesionales: Profesional[] = [];
@@ -108,11 +118,13 @@ export class ReportesComponent implements OnInit {
     private pacienteService: PacienteService,
     private obraSocialService: ObraSocialService,
     private csvExportService: CsvExportService,
+    private printService: PrintService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.inicializarFechasFinanciero();
+    this.periodoAgenda('mes');
     this.cargarEstadisticas();
     this.cargarReporteFinanciero();
 
@@ -137,16 +149,66 @@ export class ReportesComponent implements OnInit {
     }
   }
 
-  // ------------------------------------------------------------- Agenda / Turnos
+  // ------------------------------------------------------ Agenda por período
+
+  /** Atajos de período: este mes (hasta hoy), el mes anterior completo o los últimos 30 días. */
+  periodoAgenda(cual: 'mes' | 'mesAnterior' | '30') {
+    const hoy = new Date();
+    if (cual === 'mes') {
+      this.desdeAgenda = fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+      this.hastaAgenda = fechaLocalISO(hoy);
+    } else if (cual === 'mesAnterior') {
+      this.desdeAgenda = fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
+      this.hastaAgenda = fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth(), 0));
+    } else {
+      this.desdeAgenda = fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 29));
+      this.hastaAgenda = fechaLocalISO(hoy);
+    }
+    this.cargarAgenda();
+  }
+
+  cargarAgenda() {
+    if (!this.desdeAgenda || !this.hastaAgenda || this.hastaAgenda < this.desdeAgenda) return;
+    this.cargandoAgenda = true;
+    this.reporteService.agenda(this.desdeAgenda, this.hastaAgenda).subscribe({
+      next: r => {
+        this.reporteAgenda = r;
+        this.barrasCobertura = this.barras(r.atendidosPorObraSocial);
+        this.barrasDemanda = this.barras(r.demandaPorDia, 5);
+        this.comparacion = {
+          atendidos: variacion(r.actual.atendidos, r.anterior.atendidos),
+          pacientes: variacion(r.actual.pacientesAtendidos, r.anterior.pacientesAtendidos),
+          ocupacion: variacionEnPuntos(r.actual.ocupacion, r.anterior.ocupacion),
+          sinAtender: variacion(r.actual.sinAtender, r.anterior.sinAtender),
+          cancelados: variacion(r.actual.cancelados, r.anterior.cancelados)
+        };
+        this.cargandoAgenda = false;
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        console.error('No se pudo cargar el reporte de agenda', err);
+        this.cargandoAgenda = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  periodo(desde: string, hasta: string): string {
+    return etiquetaPeriodo(desde, hasta);
+  }
+
+  imprimirInformeAgenda() {
+    if (!this.reporteAgenda) return;
+    this.printService.imprimir('informe-agenda', 'Informe de agenda', true);
+  }
+
+  // ------------------------------------------------- Evolución mensual / detalle
 
   cargarEstadisticas() {
     this.cargando = true;
     this.reporteService.estadisticas().subscribe({
       next: data => {
         this.estadisticas = data;
-        this.barrasEspecialidad = this.barras(data.porEspecialidad);
-        this.barrasObraSocial = this.barras(data.porObraSocial);
-        this.barrasProfesional = this.barras(data.porProfesional);
         this.construirSerieMensual(data.porMes);
         this.cargando = false;
         this.cdr.detectChanges();
@@ -410,39 +472,18 @@ export class ReportesComponent implements OnInit {
     this.csvExportService.exportToCSV(filas, `reporte_${this.dimension}_${this.marcaDeTiempo()}`);
   }
 
-  exportarResumen() {
-    if (!this.estadisticas) return;
-    const e = this.estadisticas;
-    const filas = [
-      { Indicador: 'Total de turnos', Valor: e.totalTurnos },
-      { Indicador: 'Confirmados', Valor: e.confirmados },
-      { Indicador: 'Pendientes', Valor: e.pendientes },
-      { Indicador: 'Atendidos', Valor: e.atendidos },
-      { Indicador: 'Cancelados', Valor: e.cancelados },
-      ...e.porEspecialidad.map(x => ({ Indicador: `Especialidad · ${x.etiqueta}`, Valor: x.cantidad })),
-      ...e.porObraSocial.map(x => ({ Indicador: `Obra social · ${x.etiqueta}`, Valor: x.cantidad })),
-      ...e.porProfesional.map(x => ({ Indicador: `Profesional · ${x.etiqueta}`, Valor: x.cantidad })),
-      ...e.porMes.map(x => ({ Indicador: `Mes · ${x.etiqueta}`, Valor: x.cantidad }))
-    ];
-    this.csvExportService.exportToCSV(filas, `resumen_general_${this.marcaDeTiempo()}`);
+  /**
+   * El "CSV financiero" se eliminó (H-24): salía con acentos rotos, sin período
+   * ni criterio y con indicadores que no conciliaban. En su lugar, el informe
+   * del período se imprime (o se guarda como PDF desde el diálogo) con su
+   * encabezado, su criterio contable y la conciliación.
+   */
+  imprimirInformeFinanciero() {
+    if (!this.resumenFinanciero) return;
+    this.printService.imprimir('informe-financiero', 'Informe financiero', true);
   }
 
-  exportarResumenFinanciero() {
-    if (!this.resumenFinanciero) return;
-    const r = this.resumenFinanciero;
-    const filas = [
-      { Indicador: 'Total Facturado', Monto: r.totalFacturado },
-      { Indicador: 'Total Cobrado', Monto: r.totalCobrado },
-      { Indicador: 'Saldo Pendiente de Cobro', Monto: r.saldoPendiente },
-      { Indicador: 'Total Liquidado a Profesionales', Monto: r.totalLiquidado },
-      { Indicador: 'Margen Bruto Estimado', Monto: r.margenBruto },
-      { Indicador: 'Tasa de Cobranza (%)', Monto: `${r.tasaCobranzaPorcentaje}%` },
-      ...r.topObrasSociales.map(x => ({ Indicador: `Obra Social · ${x.obraSocialNombre}`, Monto: x.totalFacturado })),
-      ...r.mediosPago.map(x => ({ Indicador: `Medio de Pago · ${x.medioPago}`, Monto: x.totalCobrado })),
-      ...r.topLiquidacionesProfesionales.map(x => ({ Indicador: `Liquidación · ${x.profesionalNombre} (${x.especialidad})`, Monto: x.totalLiquidado }))
-    ];
-    this.csvExportService.exportToCSV(filas, `reporte_financiero_${this.marcaDeTiempo()}`);
-  }
+  readonly ahora = new Date();
 
   private marcaDeTiempo(): string {
     return fechaLocalISO();

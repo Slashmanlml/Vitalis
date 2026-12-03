@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Vitalis.Application.DTOs.Facturas;
 using Vitalis.Application.Interfaces;
+using Vitalis.Domain.Constants;
 using Vitalis.Domain.Entities;
 using Vitalis.Domain.Exceptions;
 using Vitalis.Infrastructure.Data;
@@ -13,119 +14,99 @@ public class FacturaService : IFacturaService
 
     public FacturaService(VitalisDbContext context) => _context = context;
 
-    public async Task<List<FacturaDto>> ObtenerTodasAsync()
+    /// <summary>Una sola proyección para las tres lecturas (antes había tres copias).</summary>
+    private static readonly System.Linq.Expressions.Expression<Func<Factura, FacturaDto>> ADto = f => new FacturaDto
     {
-        return await _context.Facturas
-            .Include(f => f.Paciente)
-            .Include(f => f.Detalles).ThenInclude(d => d.Prestacion)
-            .Include(f => f.Pagos)
-            .OrderByDescending(f => f.Fecha)
-            .Select(f => new FacturaDto
-            {
-                Id = f.Id,
-                PacienteId = f.PacienteId,
-                PacienteNombre = f.Paciente.Nombre + " " + f.Paciente.Apellido,
-                Fecha = f.Fecha,
-                Total = f.Total,
-                Estado = f.Estado,
-                Observaciones = f.Observaciones,
-                Detalles = f.Detalles.Select(d => new FacturaDetalleDto
-                {
-                    Id = d.Id, PrestacionId = d.PrestacionId,
-                    PrestacionNombre = d.Prestacion.Nombre,
-                    Cantidad = d.Cantidad, PrecioUnitario = d.PrecioUnitario, Subtotal = d.Subtotal
-                }).ToList(),
-                Pagos = f.Pagos.Select(p => new PagoDto
-                {
-                    Id = p.Id, Fecha = p.Fecha, MedioPago = p.MedioPago,
-                    Importe = p.Importe, Observaciones = p.Observaciones
-                }).ToList()
-            })
-            .ToListAsync();
-    }
+        Id = f.Id,
+        PacienteId = f.PacienteId,
+        PacienteNombre = f.Paciente.Nombre + " " + f.Paciente.Apellido,
+        TurnoId = f.TurnoId,
+        TurnoFechaHora = f.Turno != null ? f.Turno.FechaHora : null,
+        ProfesionalNombre = f.Turno != null ? f.Turno.Profesional!.Nombre + " " + f.Turno.Profesional.Apellido : null,
+        ObraSocialId = f.ObraSocialId,
+        ObraSocialNombre = f.ObraSocial != null ? f.ObraSocial.Nombre : null,
+        Fecha = f.Fecha,
+        Total = f.Total,
+        Estado = f.Estado,
+        Observaciones = f.Observaciones,
+        Detalles = f.Detalles.Select(d => new FacturaDetalleDto
+        {
+            Id = d.Id, PrestacionId = d.PrestacionId,
+            PrestacionNombre = d.Prestacion.Nombre,
+            Cantidad = d.Cantidad, PrecioUnitario = d.PrecioUnitario, Subtotal = d.Subtotal
+        }).ToList(),
+        Pagos = f.Pagos.Select(p => new PagoDto
+        {
+            Id = p.Id, Fecha = p.Fecha, MedioPago = p.MedioPago,
+            Importe = p.Importe, Observaciones = p.Observaciones
+        }).ToList()
+    };
 
-    public async Task<List<FacturaDto>> ObtenerPorPacienteAsync(int pacienteId)
-    {
-        return await _context.Facturas
-            .Include(f => f.Paciente)
-            .Include(f => f.Detalles).ThenInclude(d => d.Prestacion)
-            .Include(f => f.Pagos)
-            .Where(f => f.PacienteId == pacienteId)
-            .OrderByDescending(f => f.Fecha)
-            .Select(f => new FacturaDto
-            {
-                Id = f.Id, PacienteId = f.PacienteId,
-                PacienteNombre = f.Paciente.Nombre + " " + f.Paciente.Apellido,
-                Fecha = f.Fecha, Total = f.Total, Estado = f.Estado,
-                Observaciones = f.Observaciones,
-                Detalles = f.Detalles.Select(d => new FacturaDetalleDto
-                {
-                    Id = d.Id, PrestacionId = d.PrestacionId,
-                    PrestacionNombre = d.Prestacion.Nombre,
-                    Cantidad = d.Cantidad, PrecioUnitario = d.PrecioUnitario, Subtotal = d.Subtotal
-                }).ToList(),
-                Pagos = f.Pagos.Select(p => new PagoDto
-                {
-                    Id = p.Id, Fecha = p.Fecha, MedioPago = p.MedioPago,
-                    Importe = p.Importe, Observaciones = p.Observaciones
-                }).ToList()
-            })
-            .ToListAsync();
-    }
+    public async Task<List<FacturaDto>> ObtenerTodasAsync() =>
+        await _context.Facturas.OrderByDescending(f => f.Fecha).Select(ADto).ToListAsync();
 
-    public async Task<FacturaDto?> ObtenerPorIdAsync(int id)
-    {
-        return await _context.Facturas
-            .Include(f => f.Paciente)
-            .Include(f => f.Detalles).ThenInclude(d => d.Prestacion)
-            .Include(f => f.Pagos)
-            .Where(f => f.Id == id)
-            .Select(f => new FacturaDto
-            {
-                Id = f.Id, PacienteId = f.PacienteId,
-                PacienteNombre = f.Paciente.Nombre + " " + f.Paciente.Apellido,
-                Fecha = f.Fecha, Total = f.Total, Estado = f.Estado,
-                Observaciones = f.Observaciones,
-                Detalles = f.Detalles.Select(d => new FacturaDetalleDto
-                {
-                    Id = d.Id, PrestacionId = d.PrestacionId,
-                    PrestacionNombre = d.Prestacion.Nombre,
-                    Cantidad = d.Cantidad, PrecioUnitario = d.PrecioUnitario, Subtotal = d.Subtotal
-                }).ToList(),
-                Pagos = f.Pagos.Select(p => new PagoDto
-                {
-                    Id = p.Id, Fecha = p.Fecha, MedioPago = p.MedioPago,
-                    Importe = p.Importe, Observaciones = p.Observaciones
-                }).ToList()
-            })
-            .FirstOrDefaultAsync();
-    }
+    public async Task<List<FacturaDto>> ObtenerPorPacienteAsync(int pacienteId) =>
+        await _context.Facturas.Where(f => f.PacienteId == pacienteId).OrderByDescending(f => f.Fecha).Select(ADto).ToListAsync();
 
+    public async Task<FacturaDto?> ObtenerPorIdAsync(int id) =>
+        await _context.Facturas.Where(f => f.Id == id).Select(ADto).FirstOrDefaultAsync();
+
+    /// <summary>
+    /// Factura una atención.
+    ///
+    /// Hallazgo H-41 (02/12/2026): la factura solo se vinculaba al paciente. No
+    /// se sabía qué atención se cobraba, se podía facturar dos veces la misma, la
+    /// obra social salía del paciente de hoy y no de la del turno, y el precio
+    /// unitario lo mandaba el navegador. Ahora la factura nace de un turno
+    /// atendido; paciente, cobertura y precio salen de la base.
+    /// </summary>
     public async Task<FacturaDto> CrearAsync(CrearFacturaDto dto)
     {
-        var detalles = new List<FacturaDetalle>();
-        decimal total = 0;
+        var turno = await _context.Turnos.FirstOrDefaultAsync(t => t.Id == dto.TurnoId)
+            ?? throw new NotFoundException("El turno a facturar no existe.");
+        if (turno.Estado != EstadosTurno.Atendido)
+        {
+            throw new ConflictException("Solo se factura una atención realizada: el turno no está atendido.");
+        }
+        if (await _context.Facturas.AnyAsync(f => f.TurnoId == turno.Id))
+        {
+            throw new ConflictException("Esta atención ya está facturada.");
+        }
+        if (dto.Detalles.Count == 0)
+        {
+            throw new ValidationException("La factura lleva al menos una prestación.");
+        }
 
+        var detalles = new List<FacturaDetalle>();
         foreach (var d in dto.Detalles)
         {
+            if (d.Cantidad < 1 || d.Cantidad > 99)
+            {
+                throw new ValidationException("La cantidad de cada prestación va de 1 a 99.");
+            }
             var prestacion = await _context.Prestaciones.FindAsync(d.PrestacionId)
                 ?? throw new NotFoundException("Prestación no encontrada.");
-            var subtotal = d.Cantidad * d.PrecioUnitario;
-            total += subtotal;
+            if (!prestacion.Activa)
+            {
+                throw new ConflictException($"La prestación {prestacion.Nombre} está dada de baja.");
+            }
+            // El precio es el de la prestación, no el que mande el navegador.
             detalles.Add(new FacturaDetalle
             {
-                PrestacionId = d.PrestacionId,
+                PrestacionId = prestacion.Id,
                 Cantidad = d.Cantidad,
-                PrecioUnitario = d.PrecioUnitario,
-                Subtotal = subtotal
+                PrecioUnitario = prestacion.ImporteBase,
+                Subtotal = d.Cantidad * prestacion.ImporteBase
             });
         }
 
         var factura = new Factura
         {
-            PacienteId = dto.PacienteId,
+            PacienteId = turno.PacienteId,
+            TurnoId = turno.Id,
+            ObraSocialId = turno.ObraSocialId,
             Fecha = DateTime.UtcNow,
-            Total = total,
+            Total = detalles.Sum(x => x.Subtotal),
             Estado = "Pendiente",
             Observaciones = dto.Observaciones,
             Detalles = detalles
@@ -135,6 +116,26 @@ public class FacturaService : IFacturaService
         await _context.SaveChangesAsync();
 
         return await ObtenerPorIdAsync(factura.Id) ?? throw new NotFoundException("No se pudo recuperar la factura recién creada.");
+    }
+
+    public async Task<List<TurnoSinFacturarDto>> ObtenerTurnosSinFacturarAsync(int dias = 60)
+    {
+        var desde = DateTime.UtcNow.AddDays(-Math.Clamp(dias, 1, 365));
+        return await _context.Turnos
+            .Where(t => t.Estado == EstadosTurno.Atendido && t.FechaHora >= desde
+                        && !_context.Facturas.Any(f => f.TurnoId == t.Id))
+            .OrderByDescending(t => t.FechaHora)
+            .Select(t => new TurnoSinFacturarDto
+            {
+                TurnoId = t.Id,
+                FechaHora = t.FechaHora,
+                PacienteId = t.PacienteId,
+                PacienteNombre = t.Paciente!.Nombre + " " + t.Paciente.Apellido,
+                ProfesionalNombre = t.Profesional!.Nombre + " " + t.Profesional.Apellido,
+                ObraSocialId = t.ObraSocialId,
+                ObraSocialNombre = t.ObraSocial!.Nombre
+            })
+            .ToListAsync();
     }
 
     public async Task<FacturaDto> RegistrarPagoAsync(RegistrarPagoDto dto)

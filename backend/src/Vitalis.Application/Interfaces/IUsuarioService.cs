@@ -9,4 +9,5 @@ public interface IUsuarioService
     Task<UsuarioDto> CrearAsync(CrearUsuarioDto dto);
     Task<UsuarioDto?> EditarAsync(int id, EditarUsuarioDto dto);
     Task<bool> DesactivarAsync(int id);
+    Task<bool> ReactivarAsync(int id);
 }

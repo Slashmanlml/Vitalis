@@ -4,11 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { UsuarioService } from '../services/usuario.service';
 import { ToastService } from '../services/toast.service';
 import { Usuario, CrearUsuario, EditarUsuario, ROLES_USUARIO } from '../models/usuario.model';
+import { decodeToken, obtenerEmailUsuario } from '../utils/jwt.util';
 
 @Component({
-  // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
-  // servidor en propiedades comunes (no signals), así que necesita la
-  // detección de cambios "de siempre" para que se dibuje al llegar la respuesta.
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-usuarios',
   standalone: true,
@@ -17,6 +15,7 @@ import { Usuario, CrearUsuario, EditarUsuario, ROLES_USUARIO } from '../models/u
   styleUrls: ['./usuarios.css']
 })
 export class UsuariosComponent implements OnInit {
+  todosUsuarios: Usuario[] = [];
   usuarios: Usuario[] = [];
   roles = [...ROLES_USUARIO];
 
@@ -25,9 +24,11 @@ export class UsuariosComponent implements OnInit {
     const nombres: Record<string, string> = { Medico: 'Médico', Facturacion: 'Facturación' };
     return nombres[rol] ?? rol;
   }
-  buscar: string = '';
-  showModal: boolean = false;
-  editMode: boolean = false;
+
+  buscar = '';
+  emailActual = '';
+  showModal = false;
+  editMode = false;
   selectedUsuario: Usuario | null = null;
   touched: { [key: string]: boolean } = {};
 
@@ -41,17 +42,39 @@ export class UsuariosComponent implements OnInit {
 
   constructor(private service: UsuarioService, private toastService: ToastService, private cdr: ChangeDetectorRef) {}
 
-  ngOnInit() { this.cargar(); }
+  ngOnInit() {
+    const token = localStorage.getItem('token');
+    const claims = token ? decodeToken(token) : null;
+    this.emailActual = claims ? obtenerEmailUsuario(claims).toLowerCase() : '';
+    this.cargar();
+  }
+
+  esUsuarioActual(u: Usuario): boolean {
+    return !!this.emailActual && u.email.toLowerCase() === this.emailActual;
+  }
 
   cargar() {
-    this.service.obtenerTodos(this.buscar).subscribe(data => {
-      this.usuarios = data;
-      this.cdr.detectChanges();
+    this.service.obtenerTodos().subscribe({
+      next: data => {
+        this.todosUsuarios = data;
+        this.aplicarFiltro();
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al cargar usuarios', err)
     });
   }
 
-  filtrar() {
-    this.cargar();
+  aplicarFiltro() {
+    const q = this.buscar.trim().toLowerCase();
+    if (!q) {
+      this.usuarios = [...this.todosUsuarios];
+      return;
+    }
+    this.usuarios = this.todosUsuarios.filter(u =>
+      `${u.nombre} ${u.apellido}`.toLowerCase().includes(q)
+      || u.email.toLowerCase().includes(q)
+      || this.nombreRol(u.rol).toLowerCase().includes(q)
+    );
   }
 
   abrirNuevo() {
@@ -127,44 +150,68 @@ export class UsuariosComponent implements OnInit {
       this.touched[field] = true;
     });
 
-    if (!this.isFormValid()) {
-      return;
-    }
+    if (!this.isFormValid()) return;
 
     if (this.editMode && this.selectedUsuario) {
       const dto: EditarUsuario = {
         nombre: this.form.nombre, apellido: this.form.apellido, email: this.form.email, rol: this.form.rol
       };
-      this.service.editar(this.selectedUsuario.id, dto).subscribe(() => {
-        this.cargar();
-        this.showModal = false;
-        this.toastService.success('Usuario actualizado con éxito');
-        this.cdr.detectChanges();
+      this.service.editar(this.selectedUsuario.id, dto).subscribe({
+        next: () => {
+          this.cargar();
+          this.showModal = false;
+          this.toastService.success('Usuario actualizado con éxito');
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al actualizar usuario', err)
       });
     } else {
       const dto: CrearUsuario = {
         nombre: this.form.nombre, apellido: this.form.apellido, email: this.form.email,
         password: this.form.password, rol: this.form.rol
       };
-      this.service.crear(dto).subscribe(() => {
-        this.cargar();
-        this.showModal = false;
-        this.toastService.success('Usuario creado con éxito');
-        this.cdr.detectChanges();
+      this.service.crear(dto).subscribe({
+        next: () => {
+          this.cargar();
+          this.showModal = false;
+          this.toastService.success('Usuario creado con éxito');
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al crear usuario', err)
       });
     }
   }
 
   desactivar(u: Usuario) {
-    if (!u.activo) return;
-    const confirmacion = `¿Desactivar el usuario ${u.nombre} ${u.apellido}?\n\nSe trata de una baja lógica: dejará de poder acceder al sistema, pero no se borrará su registro.`;
-    if (confirm(confirmacion)) {
-      this.service.desactivar(u.id).subscribe(() => {
+    if (!u.activo || this.esUsuarioActual(u)) return;
+    const confirmacion = `¿Desactivar al usuario ${u.nombre} ${u.apellido} (${u.email})?\n\n` +
+      'Dejará de poder iniciar sesión, pero su historial y registros se conservan intactos.';
+    if (!confirm(confirmacion)) return;
+
+    this.service.desactivar(u.id).subscribe({
+      next: () => {
         this.cargar();
         this.toastService.success('Usuario desactivado correctamente');
         this.cdr.detectChanges();
-      });
-    }
+      },
+      error: err => console.error('Error al desactivar usuario', err)
+    });
+  }
+
+  activar(u: Usuario) {
+    if (u.activo) return;
+    const confirmacion = `¿Activar nuevamente al usuario ${u.nombre} ${u.apellido} (${u.email})?\n\n` +
+      'Volverá a poder iniciar sesión con su rol actual.';
+    if (!confirm(confirmacion)) return;
+
+    this.service.reactivar(u.id).subscribe({
+      next: () => {
+        this.cargar();
+        this.toastService.success('Usuario activado correctamente');
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al activar usuario', err)
+    });
   }
 
   cerrarModal() { this.showModal = false; }

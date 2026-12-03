@@ -10,6 +10,11 @@ export class PrescripcionService {
 
   constructor(private http: HttpClient) {}
 
+  /** Últimas recetas emitidas por el médico de la sesión. */
+  obtenerMisRecientes(): Observable<Prescripcion[]> {
+    return this.http.get<Prescripcion[]>(`${this.apiUrl}/mis-recientes`);
+  }
+
   obtenerPorPaciente(pacienteId: number): Observable<Prescripcion[]> {
     return this.http.get<Prescripcion[]>(`${this.apiUrl}/paciente/${pacienteId}`);
   }

@@ -12,6 +12,10 @@ import { Profesional } from '../models/profesional.model';
 import { ObraSocial } from '../models/obra-social.model';
 import { ToastService } from '../services/toast.service';
 import { AgendaSemanalComponent, SlotLibre } from '../agenda/agenda-semanal';
+import { BuscadorPacienteComponent } from '../shared/buscador-paciente';
+import { SelectorHorarioComponent } from '../shared/selector-horario';
+import { fechaLocalISO } from '../utils/fechas';
+import { formatearDni } from '../utils/busqueda';
 import { decodeToken, obtenerRolUsuario, obtenerEmailUsuario } from '../utils/jwt.util';
 
 @Component({
@@ -21,7 +25,7 @@ import { decodeToken, obtenerRolUsuario, obtenerEmailUsuario } from '../utils/jw
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-turnos',
   standalone: true,
-  imports: [CommonModule, FormsModule, AgendaSemanalComponent, PaginadorComponent],
+  imports: [CommonModule, FormsModule, AgendaSemanalComponent, PaginadorComponent, BuscadorPacienteComponent, SelectorHorarioComponent],
   templateUrl: './turnos.html',
   styleUrls: ['./turnos.css']
 })
@@ -134,6 +138,7 @@ export class TurnosComponent implements OnInit {
     if (this.filtroEstado === 'confirmados') result = result.filter(t => t.estado === 'Confirmado');
     else if (this.filtroEstado === 'pendientes') result = result.filter(t => t.estado === 'Solicitado');
     else if (this.filtroEstado === 'atendidos') result = result.filter(t => t.estado === 'Atendido');
+    else if (this.filtroEstado === 'ausentes') result = result.filter(t => t.estado === 'Ausente');
     else if (this.filtroEstado === 'cancelados') result = result.filter(t => t.estado === 'Cancelado');
 
     const inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
@@ -156,60 +161,131 @@ export class TurnosComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
+  /** Código de la cobertura de quien paga la consulta (igual que AgendaClinica en el backend). */
+  static readonly CODIGO_PARTICULAR = 'PART';
+
+  /** Día con el que abre el selector de horario (AAAA-MM-DD). */
+  fechaInicialSelector = '';
+
   abrirNuevo() {
     this.editMode = false; this.selectedTurno = null;
-    const now = new Date();
-    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    const local = localDate.toISOString().slice(0, 16);
-    this.form = { 
-      pacienteId: 0, 
-      profesionalId: this.userRol === 'Medico' ? (this.userProfId || 0) : 0, 
-      obraSocialId: 0, 
-      fechaHora: local, 
-      confirmado: false 
+    this.form = {
+      pacienteId: 0,
+      profesionalId: this.userRol === 'Medico' ? (this.userProfId || 0) : 0,
+      obraSocialId: 0,
+      fechaHora: '',
+      confirmado: false
     };
+    this.fechaInicialSelector = '';
     this.touched = {};
     this.showModal = true;
   }
 
+  /**
+   * Editar un turno es reprogramarlo: paciente y médico quedan fijos (cambiarlos
+   * es dar otro turno, y el servidor lo rechaza). Se puede mover el horario y
+   * pasar a Particular. El check "Confirmado" que había acá se quitó: confirmar
+   * tiene su propio botón y su propio estado.
+   */
   abrirEditar(t: Turno) {
+    if (!this.puedeReprogramar(t)) return;
     this.editMode = true; this.selectedTurno = t;
-    const dt = new Date(t.fechaHora);
-    const localDate = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000);
-    const local = localDate.toISOString().slice(0, 16);
     this.form = {
       pacienteId: t.pacienteId, profesionalId: t.profesionalId,
-      obraSocialId: t.obraSocialId, fechaHora: local, confirmado: t.confirmado
+      obraSocialId: t.obraSocialId, fechaHora: t.fechaHora, confirmado: t.confirmado
     };
+    this.fechaInicialSelector = fechaLocalISO(new Date(t.fechaHora));
     this.touched = {};
     this.showModal = true;
   }
+
+  // ---- paciente y cobertura ---------------------------------------------
+
+  get pacienteSeleccionado(): Paciente | undefined {
+    return this.pacientes.find(p => p.id === this.form.pacienteId);
+  }
+
+  get obraSocialParticular(): ObraSocial | undefined {
+    return this.obrasSociales.find(o => o.codigo === TurnosComponent.CODIGO_PARTICULAR);
+  }
+
+  /**
+   * Las coberturas posibles para el turno: la del paciente y Particular. Antes
+   * se elegía de la lista completa y se podía dar un turno "por OSDE" a un
+   * afiliado de PAMI; ahora el servidor también lo rechaza.
+   */
+  get opcionesCobertura(): { id: number; nombre: string; detalle: string }[] {
+    const p = this.pacienteSeleccionado;
+    if (!p) return [];
+    const opciones: { id: number; nombre: string; detalle: string }[] = [];
+    if (p.obraSocialId && p.obraSocialId !== this.obraSocialParticular?.id) {
+      opciones.push({
+        id: p.obraSocialId,
+        nombre: p.obraSocialNombre || 'Obra social del paciente',
+        detalle: p.numeroAfiliado ? `Afiliado ${p.numeroAfiliado}` : 'Sin número de afiliado cargado'
+      });
+    }
+    const part = this.obraSocialParticular;
+    if (part) {
+      opciones.push({ id: part.id, nombre: part.nombre, detalle: 'Paga la consulta' });
+    }
+    return opciones;
+  }
+
+  pacienteElegido(p: Paciente | null) {
+    this.form.pacienteId = p?.id ?? 0;
+    this.touched['pacienteId'] = true;
+    // La cobertura por defecto es la del paciente; sin cobertura, Particular.
+    this.form.obraSocialId = p ? (p.obraSocialId || this.obraSocialParticular?.id || 0) : 0;
+    this.cdr.detectChanges();
+  }
+
+  profesionalCambiado() {
+    // Otro médico es otra agenda: el horario elegido deja de valer.
+    this.form.fechaHora = '';
+    this.touched['profesionalId'] = true;
+  }
+
+  horarioElegido(fechaHoraUtc: string) {
+    this.form.fechaHora = fechaHoraUtc;
+    this.touched['fechaHora'] = true;
+  }
+
+  get profesionalSeleccionado(): Profesional | undefined {
+    return this.profesionales.find(p => p.id === this.form.profesionalId);
+  }
+
+  /** Frase de confirmación: qué se va a reservar, antes de tocar el botón. */
+  get resumen(): string {
+    const p = this.pacienteSeleccionado;
+    if (!p || !this.form.fechaHora) return '';
+    const fecha = new Date(this.form.fechaHora);
+    const dia = fecha.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const hora = fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const os = this.opcionesCobertura.find(o => o.id === this.form.obraSocialId)?.nombre ?? '';
+    const prof = this.profesionalSeleccionado;
+    const medico = prof ? ` · Dr/a. ${prof.nombre} ${prof.apellido}` : '';
+    return `${dia}, ${hora} hs · ${p.nombre} ${p.apellido} · ${os}${medico}`;
+  }
+
+  dniDe(p: Paciente): string { return formatearDni(p.dni); }
+
+  // ---- validación -------------------------------------------------------
 
   isFieldInvalid(field: string): boolean {
     return !!this.touched[field] && !this.isFieldValid(field);
   }
 
+  /**
+   * El horario ya viene validado por el servidor (solo se pueden tocar los
+   * libres), así que acá alcanza con que cada dato esté presente.
+   */
   isFieldValid(field: string): boolean {
     switch (field) {
-      case 'pacienteId': return !!this.form.pacienteId && this.form.pacienteId > 0;
-      case 'profesionalId': return !!this.form.profesionalId && this.form.profesionalId > 0;
-      case 'obraSocialId': return !!this.form.obraSocialId && this.form.obraSocialId > 0;
-      case 'fechaHora': {
-        if (!this.form.fechaHora) return false;
-        
-        const selectedDate = new Date(this.form.fechaHora);
-        const day = selectedDate.getDay();
-        if (day === 0 || day === 6) return false; // 0 Sunday, 6 Saturday
-        
-        const hour = selectedDate.getHours();
-        if (hour < 8 || hour >= 20) return false;
-
-        if (!this.editMode) {
-          const now = new Date();
-          return selectedDate.getTime() >= now.getTime() - 5 * 60 * 1000;
-        }
-        return true;
-      }
+      case 'pacienteId': return this.form.pacienteId > 0;
+      case 'profesionalId': return this.form.profesionalId > 0;
+      case 'obraSocialId': return this.opcionesCobertura.some(o => o.id === this.form.obraSocialId);
+      case 'fechaHora': return !!this.form.fechaHora;
       default: return true;
     }
   }
@@ -219,88 +295,78 @@ export class TurnosComponent implements OnInit {
   }
 
   isFormValid(): boolean {
-    return this.isFieldValid('pacienteId') && 
-           this.isFieldValid('profesionalId') && 
-           this.isFieldValid('obraSocialId') &&
-           this.isFieldValid('fechaHora');
+    return ['pacienteId', 'profesionalId', 'obraSocialId', 'fechaHora'].every(f => this.isFieldValid(f));
+  }
+
+  /** Lo que falta, en palabras: el botón no queda gris sin explicación. */
+  get faltante(): string {
+    if (!this.isFieldValid('pacienteId')) return 'Falta elegir el paciente.';
+    if (!this.isFieldValid('profesionalId')) return 'Falta elegir el médico.';
+    if (!this.isFieldValid('obraSocialId')) return 'Falta elegir la cobertura.';
+    if (!this.isFieldValid('fechaHora')) return 'Falta elegir un horario libre.';
+    return '';
   }
 
   getFieldError(field: string): string {
-    if (!this.touched[field]) return '';
-    
+    if (!this.touched[field] || this.isFieldValid(field)) return '';
     switch (field) {
-      case 'pacienteId': 
-        if (!this.form.pacienteId || this.form.pacienteId === 0) return 'Selecciona un paciente';
-        return '';
-      case 'profesionalId':
-        if (!this.form.profesionalId || this.form.profesionalId === 0) return 'Selecciona un profesional';
-        return '';
-      case 'obraSocialId':
-        if (!this.form.obraSocialId || this.form.obraSocialId === 0) return 'Selecciona una obra social';
-        return '';
-      case 'fechaHora':
-        if (!this.form.fechaHora) return 'La fecha y hora son requeridas';
-        const selectedDate = new Date(this.form.fechaHora);
-        const day = selectedDate.getDay();
-        if (day === 0 || day === 6) {
-          return 'No se pueden agendar turnos los fines de semana';
-        }
-        const hour = selectedDate.getHours();
-        if (hour < 8 || hour >= 20) {
-          return 'Los turnos deben ser entre las 08:00 y las 20:00';
-        }
-        if (!this.editMode) {
-          const now = new Date();
-          if (selectedDate.getTime() < now.getTime() - 5 * 60 * 1000) {
-            return 'No se pueden programar turnos en el pasado';
-          }
-        }
-        return '';
+      case 'pacienteId': return 'Elegí un paciente';
+      case 'profesionalId': return 'Elegí un médico';
+      case 'obraSocialId': return 'Elegí la cobertura';
+      case 'fechaHora': return 'Elegí un horario libre';
       default: return '';
     }
   }
 
   guardar() {
-    ['pacienteId', 'profesionalId', 'obraSocialId', 'fechaHora'].forEach(field => {
-      this.touched[field] = true;
-    });
+    ['pacienteId', 'profesionalId', 'obraSocialId', 'fechaHora'].forEach(f => this.touched[f] = true);
+    if (!this.isFormValid()) return;
 
-    if (!this.isFormValid()) {
-      return;
-    }
-
-    const fechaHora = new Date(this.form.fechaHora).toISOString();
+    // Los errores del servidor (horario tomado mientras tanto, por ejemplo) los
+    // muestra el ErrorInterceptor global; acá no se repite el aviso.
     if (this.editMode && this.selectedTurno) {
-      const dto: EditarTurno = { ...this.form, fechaHora };
-      this.turnoService.editar(this.selectedTurno.id, dto).subscribe({
+      const t = this.selectedTurno;
+      const dto: EditarTurno = {
+        pacienteId: t.pacienteId, profesionalId: t.profesionalId,
+        obraSocialId: this.form.obraSocialId, fechaHora: this.form.fechaHora,
+        confirmado: t.confirmado, estado: t.estado
+      };
+      this.turnoService.editar(t.id, dto).subscribe({
         next: () => {
-          this.toastService.success('Turno reprogramado exitosamente');
+          this.toastService.success('Turno reprogramado');
           this.cargarTurnos();
           this.showModal = false;
         },
-        error: (err) => {
-          this.toastService.error(err.error?.mensaje || 'Error al reprogramar el turno');
-        }
+        error: (err) => console.error('No se pudo reprogramar el turno', err)
       });
     } else {
-      const dto: CrearTurno = { ...this.form, fechaHora };
+      const dto: CrearTurno = {
+        pacienteId: this.form.pacienteId, profesionalId: this.form.profesionalId,
+        obraSocialId: this.form.obraSocialId, fechaHora: this.form.fechaHora
+      };
       this.turnoService.crear(dto).subscribe({
         next: () => {
-          this.toastService.success('Turno reservado exitosamente');
+          this.toastService.success('Turno reservado');
           this.cargarTurnos();
           this.showModal = false;
         },
-        error: (err) => {
-          this.toastService.error(err.error?.mensaje || 'Error al reservar el turno');
-        }
+        error: (err) => console.error('No se pudo reservar el turno', err)
       });
     }
+  }
+
+  /** Solo se reprograma lo pendiente o confirmado (mismo criterio que el servidor). */
+  puedeReprogramar(t: Turno): boolean {
+    return t.estado === 'Solicitado' || t.estado === 'Confirmado';
   }
 
   /** Atendido y Cancelado son finales: el backend ya no deja editarlos. */
   cerrado(t: Turno): boolean {
-    return t.estado === 'Atendido' || t.estado === 'Cancelado';
+    return t.estado === 'Atendido' || t.estado === 'Cancelado' || t.estado === 'Ausente';
   }
+
+  /** La agenda la maneja recepción: la médica la consulta, no la modifica (03/12). */
+  get esMedico(): boolean { return this.userRol === 'Medico'; }
 
   /** Se cancela antes de que empiece la consulta (mismas reglas que EstadosTurno en el backend). */
   puedeCancelar(t: Turno): boolean {
@@ -311,6 +377,7 @@ export class TurnosComponent implements OnInit {
     if (t.estado === 'Solicitado') return t.confirmado ? 'Confirmado' : 'Pendiente';
     if (t.estado === 'En Atencion') return 'En atención';
     if (t.estado === 'En Espera') return 'En espera';
+    if (t.estado === 'Ausente') return 'No vino';
     return t.estado;
   }
 
@@ -318,6 +385,7 @@ export class TurnosComponent implements OnInit {
     switch (t.estado) {
       case 'Cancelado': return 'status-danger';
       case 'Atendido': return 'status-neutral';
+      case 'Ausente': return 'status-warning';
       case 'En Espera': case 'En Atencion': return 'status-info';
       case 'Confirmado': return 'status-success';
       default: return t.confirmado ? 'status-success' : 'status-warning';
@@ -334,12 +402,10 @@ export class TurnosComponent implements OnInit {
     };
     this.turnoService.editar(t.id, dto).subscribe({
       next: () => {
-        this.toastService.success('Turno confirmado exitosamente');
+        this.toastService.success('Turno confirmado');
         this.cargarTurnos();
       },
-      error: (err) => {
-        this.toastService.error(err.error?.mensaje || 'Error al confirmar el turno');
-      }
+      error: (err) => console.error('No se pudo confirmar el turno', err)
     });
   }
 
@@ -358,12 +424,10 @@ export class TurnosComponent implements OnInit {
       };
       this.turnoService.editar(t.id, dto).subscribe({
         next: () => {
-          this.toastService.success('Turno cancelado exitosamente');
+          this.toastService.success('Turno cancelado');
           this.cargarTurnos();
         },
-        error: (err) => {
-          this.toastService.error(err.error?.mensaje || 'Error al cancelar el turno');
-        }
+        error: (err) => console.error('No se pudo cancelar el turno', err)
       });
     }
   }
@@ -380,10 +444,8 @@ export class TurnosComponent implements OnInit {
    */
   agendarEnSlot(slot: SlotLibre) {
     this.abrirNuevo();
-    const d = slot.fechaHora;
-    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-      .toISOString().slice(0, 16);
-    this.form.fechaHora = local;
+    this.form.fechaHora = slot.fechaHora.toISOString();
+    this.fechaInicialSelector = fechaLocalISO(slot.fechaHora);
     if (slot.profesionalId) {
       this.form.profesionalId = slot.profesionalId;
     }

@@ -1,4 +1,20 @@
+.badge-particular {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: .72rem;
+  font-weight: 600;
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+}
 
+.ayuda-campo {
+  font-size: .78rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  display: block;
+}
 
 /* Responsividad */
 @media (max-width: 768px) {

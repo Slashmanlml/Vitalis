@@ -1,129 +1,151 @@
-<div class="page-container">
+<div class="page-container facturacion">
   <div class="page-header">
-    <div><h1>Facturación</h1><p>Gestión de facturas, cobros y pagos</p></div>
-    <div style="display: flex; gap: 8px;">
-      <button class="btn-secondary" title="Exportar a CSV" (click)="exportarFacturasCSV()">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Exportar CSV
-      </button>
-      <button class="btn-primary" (click)="abrirNuevaFactura()">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Nueva factura
-      </button>
-    </div>
+    <div><h1>Facturación</h1><p>De la atención a la factura, y de la factura al cobro.</p></div>
+    <button class="btn-secondary" (click)="exportarFacturasCSV()" title="Descarga las facturas filtradas para abrir en Excel">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Exportar a Excel
+    </button>
   </div>
 
+  <!-- Atenciones por facturar -->
+  <section class="tarjeta">
+    <div class="tarjeta-titulo">
+      <h2>Atenciones por facturar <span class="contador">{{ sinFacturar.length }}</span></h2>
+      <span class="ayuda">Últimos 60 días. El paciente y la cobertura salen del turno; el precio, de la prestación.</span>
+    </div>
+    <p class="vacio" *ngIf="!sinFacturar.length">No hay atenciones pendientes de facturar.</p>
+    <ul class="pendientes" *ngIf="sinFacturar.length">
+      <li *ngFor="let t of pendientesVisibles">
+        <span class="p-fecha"><strong>{{ t.fechaHora | date:'dd/MM' }}</strong> {{ t.fechaHora | date:'HH:mm' }}</span>
+        <span class="p-paciente">{{ t.pacienteNombre }}</span>
+        <span class="p-prof">{{ t.profesionalNombre }}</span>
+        <span class="p-os">{{ t.obraSocialNombre }}</span>
+        <button type="button" class="btn-primary btn-sm" (click)="facturar(t)">Facturar</button>
+      </li>
+    </ul>
+    <button type="button" class="btn-link" *ngIf="sinFacturar.length > 8" (click)="verTodasPendientes = !verTodasPendientes">
+      {{ verTodasPendientes ? 'Ver menos' : 'Ver las ' + sinFacturar.length }}
+    </button>
+  </section>
+
+  <!-- Facturas -->
   <div class="filters-bar">
     <div class="search-bar">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="text" placeholder="Buscar por paciente o número de factura..." [(ngModel)]="busqueda" (input)="aplicarFiltro()" />
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="Buscar por paciente, cobertura, profesional o número" [(ngModel)]="busqueda" (input)="aplicarFiltro()" aria-label="Buscar facturas" />
     </div>
-    <select class="filter-select" [(ngModel)]="filtroEstado" (change)="aplicarFiltro()">
+    <select class="filter-select" [(ngModel)]="filtroEstado" (change)="aplicarFiltro()" aria-label="Estado de la factura">
       <option value="todas">Todas las facturas</option>
       <option value="Pendiente">Pendientes</option>
-      <option value="Pagada">Pagadas</option>
       <option value="Pago Parcial">Pago parcial</option>
+      <option value="Pagada">Pagadas</option>
     </select>
   </div>
 
   <div class="table-container">
     <table class="data-table">
       <thead>
-        <tr><th>Paciente</th><th>Fecha</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr>
+        <tr><th>N.º</th><th>Paciente</th><th>Atención</th><th>Cobertura</th><th>Total</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr>
       </thead>
       <tbody>
         <tr *ngFor="let f of facturasPagina">
+          <td class="num">{{ f.id }}<span class="sub">{{ f.fecha | date:'dd/MM/yyyy' }}</span></td>
           <td><span class="cell-primary">{{ f.pacienteNombre }}</span></td>
-          <td>{{ f.fecha | date:'dd/MM/yyyy' }}</td>
-          <td><span class="cell-price">$ {{ f.total | number:'1.2-2' }}</span></td>
-          <td>$ {{ f.pagos.reduce((s,p) => s + p.importe, 0) | number:'1.2-2' }}</td>
-          <td><span class="cell-price" [ngClass]="getSaldo(f) > 0 ? 'text-danger' : 'text-success'">$ {{ getSaldo(f) | number:'1.2-2' }}</span></td>
+          <td>
+            <ng-container *ngIf="f.turnoFechaHora; else sinTurno">{{ f.turnoFechaHora | date:'dd/MM HH:mm' }}<span class="sub">{{ f.profesionalNombre }}</span></ng-container>
+            <ng-template #sinTurno><span class="sub" title="Emitida antes de que la factura se vinculara al turno">Sin turno vinculado</span></ng-template>
+          </td>
+          <td>{{ f.obraSocialNombre || '—' }}</td>
+          <td class="importe">$ {{ f.total | number:'1.2-2' }}</td>
+          <td class="importe" [class.debe]="getSaldo(f) > 0">$ {{ getSaldo(f) | number:'1.2-2' }}</td>
           <td><span class="status-badge" [ngClass]="getEstadoClass(f.estado)">{{ f.estado }}</span></td>
           <td class="actions-cell">
-            <button class="btn-icon btn-icon-success" title="Registrar Pago" (click)="abrirPago(f)" *ngIf="f.estado !== 'Pagada'">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-            </button>
-            <button class="btn-icon" title="Imprimir Factura" (click)="imprimirFactura(f)">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <button class="btn-secondary btn-sm" (click)="abrirPago(f)" *ngIf="f.estado !== 'Pagada'">Cobrar</button>
+            <button class="btn-icon" title="Imprimir comprobante" aria-label="Imprimir comprobante" (click)="imprimirFactura(f)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             </button>
           </td>
         </tr>
-        <tr><td colspan="7" style="display:none">
-          <div *ngFor="let f of facturasPagina" [id]="'factura-print-' + f.id">
-            <p><strong>Factura #{{ f.id }}</strong></p>
-            <p><strong>Paciente:</strong> {{ f.pacienteNombre }} | <strong>Fecha:</strong> {{ f.fecha | date:'dd/MM/yyyy' }}</p>
-            <table><tr><th>Prestación</th><th>Cant</th><th>P.Unit</th><th>Subtotal</th></tr>
-              <tr *ngFor="let d of f.detalles"><td>{{ d.prestacionNombre }}</td><td>{{ d.cantidad }}</td><td>${{ d.precioUnitario | number:'1.2-2' }}</td><td>${{ d.subtotal | number:'1.2-2' }}</td></tr>
-            </table>
-            <p><strong>Total:</strong> ${{ f.total | number:'1.2-2' }}</p>
-            <p *ngIf="f.pagos.length > 0"><strong>Pagos:</strong></p>
-            <p *ngFor="let p of f.pagos">${{ p.importe | number:'1.2-2' }} - {{ p.medioPago }} ({{ p.fecha | date:'dd/MM/yyyy' }})</p>
-            <p><strong>Estado:</strong> {{ f.estado }}</p>
-          </div>
-        </td></tr>
-        <tr *ngIf="filteredFacturas.length === 0"><td colspan="7" class="empty-state">No hay facturas</td></tr>
+        <tr *ngIf="filteredFacturas.length === 0"><td colspan="8" class="empty-state">No hay facturas con ese filtro</td></tr>
       </tbody>
     </table>
     <app-paginador [total]="filteredFacturas.length" [pagina]="pagina" [tamanio]="tamanioPagina" (paginaChange)="irAPagina($event)"></app-paginador>
   </div>
-</div>
 
-<!-- Modal Nueva Factura -->
-<div class="modal-overlay" *ngIf="showFacturaModal" (click)="cerrarModal()">
-  <div class="modal-content modal-lg" (click)="$event.stopPropagation()">
-    <div class="modal-header"><h2>Nueva factura</h2><button class="btn-close" (click)="cerrarModal()">&times;</button></div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label>Paciente *</label>
-        <select [(ngModel)]="facturaForm.pacienteId">
-          <option [ngValue]="0" disabled>Elegí un paciente</option>
-          <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.nombre }} {{ p.apellido }}</option>
-        </select>
-      </div>
-      <div class="form-group"><label>Observaciones</label><input type="text" [(ngModel)]="facturaForm.observaciones" /></div>
-
-      <h3 class="section-subtitle">Detalles de facturación</h3>
-      <div class="detalle-row">
-        <select class="detalle-select" [(ngModel)]="nuevoDetalle.prestacionId">
-          <option [ngValue]="0">Elegí una prestación</option>
-          <option *ngFor="let pr of prestaciones" [ngValue]="pr.id">{{ pr.nombre }} (${{ pr.importeBase }})</option>
-        </select>
-        <input type="number" class="detalle-cant" [(ngModel)]="nuevoDetalle.cantidad" min="1" placeholder="Cant" />
-        <input type="number" class="detalle-precio" [(ngModel)]="nuevoDetalle.precioUnitario" step="0.01" placeholder="$" />
-        <button class="btn-add-row" (click)="agregarDetalle()">+</button>
-      </div>
-
-      <table class="detalle-table" *ngIf="facturaForm.detalles.length > 0">
-        <thead><tr><th>Prestación</th><th>Cant</th><th>P.Unit</th><th>Subtotal</th><th></th></tr></thead>
-        <tbody>
-          <tr *ngFor="let d of facturaForm.detalles; let i = index">
-            <td>{{ d.prestacionNombre }}</td><td>{{ d.cantidad }}</td><td>${{ d.precioUnitario | number:'1.2-2' }}</td><td>${{ (d.cantidad * d.precioUnitario) | number:'1.2-2' }}</td>
-            <td><button class="btn-icon btn-icon-danger" (click)="quitarDetalle(i)">&times;</button></td>
-          </tr>
-        </tbody>
-        <tfoot><tr><td colspan="3" class="text-right"><strong>Total:</strong></td><td><strong>$ {{ totalFactura | number:'1.2-2' }}</strong></td><td></td></tr></tfoot>
-      </table>
+  <!-- Comprobante para imprimir (no se ve en pantalla) -->
+  <div id="comprobante" class="comprobante-oculto" *ngIf="imprimiendo as f" aria-hidden="true">
+    <header class="cp-encabezado">
+      <div><div class="cp-marca">Vitalis · Consultorio médico</div><div class="cp-titulo">Comprobante de atención</div></div>
+      <div class="cp-numero">N.º {{ f.id }}<br />{{ f.fecha | date:'dd/MM/yyyy HH:mm' }}</div>
+    </header>
+    <table class="cp-datos">
+      <tr><th>Paciente</th><td>{{ f.pacienteNombre }}</td><th>Cobertura</th><td>{{ f.obraSocialNombre || '—' }}</td></tr>
+      <tr><th>Atención</th><td>{{ f.turnoFechaHora ? (f.turnoFechaHora | date:'dd/MM/yyyy HH:mm') : '—' }}</td><th>Profesional</th><td>{{ f.profesionalNombre || '—' }}</td></tr>
+    </table>
+    <table class="cp-items">
+      <tr><th>Prestación</th><th class="d">Cant.</th><th class="d">Precio</th><th class="d">Subtotal</th></tr>
+      <tr *ngFor="let d of f.detalles"><td>{{ d.prestacionNombre }}</td><td class="d">{{ d.cantidad }}</td><td class="d">$ {{ d.precioUnitario | number:'1.2-2' }}</td><td class="d">$ {{ d.subtotal | number:'1.2-2' }}</td></tr>
+      <tr class="cp-total"><td colspan="3">Total</td><td class="d">$ {{ f.total | number:'1.2-2' }}</td></tr>
+    </table>
+    <div class="cp-pagos" *ngIf="f.pagos.length">
+      <strong>Pagos:</strong>
+      <span *ngFor="let p of f.pagos; let ultimo = last">{{ p.fecha | date:'dd/MM/yyyy' }} · {{ p.medioPago }} · $ {{ p.importe | number:'1.2-2' }}{{ ultimo ? '' : ' — ' }}</span>
     </div>
-    <div class="modal-footer"><button class="btn-secondary" (click)="cerrarModal()">Cancelar</button><button class="btn-primary" (click)="guardarFactura()" [disabled]="facturaForm.detalles.length === 0">Emitir factura</button></div>
+    <p class="cp-saldo">Saldo: $ {{ getSaldo(f) | number:'1.2-2' }} · Estado: {{ f.estado }}</p>
+    <footer class="cp-leyenda"><strong>Documento no válido como factura.</strong> Comprobante interno generado por Vitalis con fines académicos. Una factura válida requiere emisión electrónica con CAE otorgado por ARCA (ex AFIP).</footer>
   </div>
 </div>
 
-<!-- Modal Pago -->
-<div class="modal-overlay" *ngIf="showPagoModal" (click)="cerrarModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
-    <div class="modal-header"><h2>Registrar pago</h2><button class="btn-close" (click)="cerrarModal()">&times;</button></div>
+<!-- Facturar una atención -->
+<div class="modal-overlay" *ngIf="atencion as t" (click)="cerrarModal()">
+  <div class="modal-content modal-lg" role="dialog" aria-modal="true" aria-labelledby="titulo-facturar" (click)="$event.stopPropagation()">
+    <div class="modal-header"><h2 id="titulo-facturar">Facturar atención</h2><button class="btn-close" (click)="cerrarModal()" aria-label="Cerrar">&times;</button></div>
     <div class="modal-body">
-      <p><strong>Paciente:</strong> {{ selectedFactura?.pacienteNombre }}</p>
-      <p><strong>Total:</strong> ${{ selectedFactura?.total | number:'1.2-2' }} · <strong>Falta cobrar:</strong> ${{ saldoPendiente | number:'1.2-2' }}</p>
-      <div class="form-group"><label>Medio de pago</label>
-        <select [(ngModel)]="pagoForm.medioPago">
-          <option value="Efectivo">Efectivo</option><option value="Tarjeta Débito">Tarjeta débito</option>
-          <option value="Tarjeta Crédito">Tarjeta crédito</option><option value="Transferencia">Transferencia</option>
+      <dl class="resumen-atencion">
+        <div><dt>Paciente</dt><dd>{{ t.pacienteNombre }}</dd></div>
+        <div><dt>Atención</dt><dd>{{ t.fechaHora | date:'dd/MM/yyyy HH:mm' }} · {{ t.profesionalNombre }}</dd></div>
+        <div><dt>Cobertura</dt><dd>{{ t.obraSocialNombre }}</dd></div>
+      </dl>
+      <div class="items">
+        <div class="item" *ngFor="let i of items; let idx = index">
+          <select [(ngModel)]="i.prestacionId" [attr.aria-label]="'Prestación ' + (idx + 1)">
+            <option [ngValue]="0" disabled>Elegí la prestación</option>
+            <option *ngFor="let p of prestaciones" [ngValue]="p.id">{{ p.nombre }} · $ {{ p.importeBase | number:'1.0-2' }}</option>
+          </select>
+          <input type="number" min="1" max="99" [(ngModel)]="i.cantidad" [attr.aria-label]="'Cantidad ' + (idx + 1)" />
+          <span class="subtotal">$ {{ subtotal(i) | number:'1.2-2' }}</span>
+          <button type="button" class="btn-icon btn-icon-danger" (click)="quitarItem(idx)" [attr.aria-label]="'Quitar prestación ' + (idx + 1)">&times;</button>
+        </div>
+        <button type="button" class="btn-link" (click)="agregarItem()">+ Agregar prestación</button>
+      </div>
+      <div class="form-group"><label for="fac-obs">Observaciones</label><input id="fac-obs" type="text" [(ngModel)]="observaciones" /></div>
+      <p class="total">Total <strong>$ {{ total | number:'1.2-2' }}</strong></p>
+      <p class="ayuda">El precio es el de la prestación cargada en el sistema: el servidor lo aplica al emitir.</p>
+    </div>
+    <div class="modal-footer">
+      <span class="faltante" *ngIf="faltanteFactura">{{ faltanteFactura }}</span>
+      <button class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
+      <button class="btn-primary" (click)="emitir()" [disabled]="!!faltanteFactura || emitiendo">{{ emitiendo ? 'Emitiendo…' : 'Emitir factura' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pago -->
+<div class="modal-overlay" *ngIf="showPagoModal" (click)="cerrarModal()">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="titulo-pago" (click)="$event.stopPropagation()">
+    <div class="modal-header"><h2 id="titulo-pago">Registrar cobro · factura N.º {{ selectedFactura?.id }}</h2><button class="btn-close" (click)="cerrarModal()" aria-label="Cerrar">&times;</button></div>
+    <div class="modal-body">
+      <p><strong>{{ selectedFactura?.pacienteNombre }}</strong> · {{ selectedFactura?.obraSocialNombre || 'sin cobertura' }}</p>
+      <p>Total $ {{ selectedFactura?.total | number:'1.2-2' }} · <strong>Falta cobrar $ {{ saldoPendiente | number:'1.2-2' }}</strong></p>
+      <div class="form-group"><label for="medio-pago">Medio de pago</label>
+        <select id="medio-pago" [(ngModel)]="pagoForm.medioPago">
+          <option value="Efectivo">Efectivo</option><option value="Tarjeta Débito">Tarjeta de débito</option>
+          <option value="Tarjeta Crédito">Tarjeta de crédito</option><option value="Transferencia">Transferencia</option>
         </select>
       </div>
       <div class="form-group"><label for="importe-pago">Importe $</label><input id="importe-pago" type="number" step="0.01" min="0.01" [max]="saldoPendiente" [(ngModel)]="pagoForm.importe" [class.input-invalid]="!!errorImportePago" aria-describedby="error-importe-pago" /><span class="error-message" id="error-importe-pago" *ngIf="errorImportePago">{{ errorImportePago }}</span></div>
-      <div class="form-group"><label>Observaciones</label><input type="text" [(ngModel)]="pagoForm.observaciones" /></div>
+      <div class="form-group"><label for="obs-pago">Observaciones</label><input id="obs-pago" type="text" [(ngModel)]="pagoForm.observaciones" /></div>
     </div>
-    <div class="modal-footer"><button class="btn-secondary" (click)="cerrarModal()">Cancelar</button><button class="btn-primary" (click)="guardarPago()" [disabled]="!!errorImportePago">Registrar pago</button></div>
+    <div class="modal-footer"><button class="btn-secondary" (click)="cerrarModal()">Cancelar</button><button class="btn-primary" (click)="guardarPago()" [disabled]="!!errorImportePago">Registrar cobro</button></div>
   </div>
 </div>

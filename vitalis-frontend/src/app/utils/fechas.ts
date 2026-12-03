@@ -17,3 +17,24 @@ export function fechaLocalISO(fecha: Date = new Date()): string {
 export function esDelDiaLocal(fechaIso: string, dia: Date = new Date()): boolean {
   return fechaLocalISO(new Date(fechaIso)) === fechaLocalISO(dia);
 }
+
+/**
+ * Los próximos `cantidad` días de atención (lunes a viernes) a partir de
+ * `desde` inclusive, como fechas locales AAAA-MM-DD. Son los atajos de día
+ * del selector de horario.
+ */
+export function proximosDiasHabiles(desde: Date = new Date(), cantidad = 10): string[] {
+  const dias: string[] = [];
+  const d = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate());
+  while (dias.length < cantidad) {
+    if (d.getDay() !== 0 && d.getDay() !== 6) dias.push(fechaLocalISO(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return dias;
+}
+
+/** "2026-12-03" → Date local a medianoche (sin el corrimiento de `new Date('2026-12-03')`, que es UTC). */
+export function desdeFechaLocalISO(iso: string): Date {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(a, m - 1, d);
+}

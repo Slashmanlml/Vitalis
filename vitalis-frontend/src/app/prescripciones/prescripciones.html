@@ -1,250 +1,150 @@
-<div class="page-container">
+<div class="page-container recetas">
   <div class="page-header">
     <div>
-      <h1>Prescripciones</h1>
-      <p>Emisión, seguimiento e impresión de órdenes farmacológicas</p>
-    </div>
-    <button class="btn-primary" (click)="abrirNuevaPrescripcion()" [disabled]="!selectedPacienteId">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      Nueva receta
-    </button>
-  </div>
-
-  <!-- Selector de Paciente -->
-  <div class="patient-selector-card glass-panel">
-    <div class="selector-row">
-      <div class="selector-field">
-        <label for="pacienteSelect">Seleccionar paciente:</label>
-        <select id="pacienteSelect" class="form-control" [ngModel]="selectedPacienteId" (ngModelChange)="seleccionarPaciente($event)">
-          <option [value]="0">Elegí un paciente</option>
-          <option *ngFor="let p of pacientes" [value]="p.id">
-            {{ p.apellido }}, {{ p.nombre }} (DNI: {{ p.dni }})
-          </option>
-        </select>
-      </div>
-      <div class="patient-info-summary" *ngIf="selectedPaciente">
-        <div class="info-badge">
-          <span class="info-label">Obra social</span>
-          <span class="info-value">{{ selectedPaciente.obraSocialNombre || 'Particular' }}</span>
-        </div>
-        <div class="info-badge">
-          <span class="info-label">Teléfono</span>
-          <span class="info-value">{{ selectedPaciente.telefono || 'Sin teléfono' }}</span>
-        </div>
-        <div class="info-badge">
-          <span class="info-label">Total recetas</span>
-          <span class="info-value">{{ prescripciones.length }}</span>
-        </div>
-      </div>
+      <h1>Recetas</h1>
+      <p>Recetas emitidas a cada paciente. Se emiten en la atención, junto con la consulta; acá se consultan y se imprimen.</p>
     </div>
   </div>
 
-  <!-- Lista de Prescripciones -->
-  <div class="prescripciones-container" *ngIf="selectedPacienteId">
-    <div *ngIf="prescripciones.length === 0" class="empty-state glass-panel">
-      <div class="empty-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-      </div>
-      <h3>No hay prescripciones registradas</h3>
-      <p>El paciente no tiene recetas médicas emitidas aún. Haz clic en "Nueva Receta" para emitir una.</p>
+  <section class="eleccion">
+    <div class="form-group">
+      <label for="rx-paciente">Paciente</label>
+      <app-buscador-paciente idCampo="rx-paciente" [pacientes]="pacientes" [pacienteId]="paciente?.id ?? 0"
+        (pacienteElegido)="elegirPaciente($event)"></app-buscador-paciente>
     </div>
+    <label class="solo-mias" *ngIf="paciente && recetas.length">
+      <input type="checkbox" [(ngModel)]="soloMias" /> Solo las que emití yo
+    </label>
+  </section>
 
-    <div *ngIf="prescripciones.length > 0" class="prescripciones-grid">
-      <div *ngFor="let p of prescripciones" class="prescripcion-card glass-panel">
-        <div class="card-top">
-          <div class="card-date">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>{{ p.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
-          </div>
-          <span class="badge-profesional">Dr/a. {{ p.profesionalNombre }}</span>
-        </div>
+  <div class="estado" *ngIf="cargando" role="status">Buscando recetas…</div>
 
-        <div class="meds-list">
-          <div class="med-item" *ngFor="let med of p.detalles">
-            <div class="med-name-row">
-              <span class="med-name">{{ med.medicamentoNombre }}</span>
-              <span class="med-dosis">{{ med.dosis }}</span>
-            </div>
-            <div class="med-pauta">
-              <span>{{ med.frecuencia }} por {{ med.duracion }}</span>
-            </div>
-            <div class="med-indicacion" *ngIf="med.indicaciones">
-              <em>Obs: {{ med.indicaciones }}</em>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-obs" *ngIf="p.observaciones">
-          <strong>Indicaciones generales:</strong> {{ p.observaciones }}
-        </div>
-
-        <div class="card-actions">
-          <button class="btn-outline-sm" (click)="verDetalle(p)">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            Ver detalle
-          </button>
-          <button class="btn-primary-sm" (click)="imprimir(p)">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            Imprimir
-          </button>
-        </div>
-      </div>
+  <!-- Sin paciente elegido: las últimas recetas emitidas por la médica -->
+  <section class="tarjeta" *ngIf="!paciente && !cargando" aria-labelledby="titulo-recientes">
+    <div class="tarjeta-titulo">
+      <h2 id="titulo-recientes">Tus últimas recetas</h2>
+      <span class="cobertura" *ngIf="recientes.length">{{ recientes.length }} más recientes</span>
     </div>
-  </div>
+    <p class="ayuda" *ngIf="cargandoRecientes">Cargando…</p>
+    <p class="ayuda" *ngIf="!cargandoRecientes && !recientes.length">Todavía no emitiste recetas. Se emiten desde la atención del paciente, al finalizar la consulta.</p>
+    <div class="table-container" *ngIf="recientes.length">
+      <table class="data-table">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Paciente</th><th scope="col">Medicamentos</th><th scope="col"><span class="sr-only">Acción</span></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of recientes" class="fila-clic" (click)="abrirReciente(r)">
+            <td class="fecha">{{ r.fecha | date:'dd/MM/yyyy' }}<br /><span class="sub">N.º {{ r.id }}</span></td>
+            <td><span class="cell-primary">{{ r.pacienteNombre }}</span></td>
+            <td>{{ medicamentos(r) }}</td>
+            <td class="nowrap"><button type="button" class="btn-secondary btn-sm" (click)="$event.stopPropagation(); abrirReciente(r)" [attr.aria-label]="'Abrir la receta ' + r.id + ' de ' + r.pacienteNombre">Abrir</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tarjeta" *ngIf="paciente && !cargando">
+    <div class="tarjeta-titulo">
+      <h2>{{ recetasVisibles.length }} {{ recetasVisibles.length === 1 ? 'receta' : 'recetas' }} de {{ paciente.nombre }} {{ paciente.apellido }}</h2>
+      <span class="cobertura">{{ paciente.obraSocialNombre || 'Sin cobertura' }}<ng-container *ngIf="paciente.numeroAfiliado"> · {{ paciente.numeroAfiliado }}</ng-container></span>
+    </div>
+    <p class="ayuda" *ngIf="!recetasVisibles.length">No hay recetas para mostrar.</p>
+
+    <ul class="lista">
+      <li *ngFor="let r of recetasVisibles" class="receta">
+        <div class="receta-fecha">
+          <strong>{{ r.fecha | date:'dd/MM/yyyy' }}</strong>
+          <span>N.º {{ r.id }}</span>
+        </div>
+        <div class="receta-cuerpo">
+          <ul class="items">
+            <li *ngFor="let d of r.detalles">
+              <strong>{{ d.medicamentoNombre }}</strong><span *ngIf="d.medicamentoPresentacion"> · {{ d.medicamentoPresentacion }}</span>
+              <span class="posologia">{{ d.dosis }}, {{ d.frecuencia }}, {{ d.duracion }}<ng-container *ngIf="d.cantidad"> · {{ d.cantidad }} {{ d.cantidad === 1 ? 'envase' : 'envases' }}</ng-container></span>
+            </li>
+          </ul>
+          <span class="dx" *ngIf="consulta(r)?.diagnostico as dx">Diagnóstico: {{ dx }}</span>
+        </div>
+        <div class="receta-quien">
+          <span class="insignia" [class.propia]="esMia(r)">{{ esMia(r) ? 'Emitida por vos' : r.profesionalNombre }}</span>
+        </div>
+        <div class="receta-acciones">
+          <button type="button" class="btn-secondary btn-sm" (click)="verDetalle(r)">Ver</button>
+          <button type="button" class="btn-primary btn-sm" (click)="imprimir(r)">Imprimir</button>
+        </div>
+      </li>
+    </ul>
+  </section>
 </div>
 
-<!-- Modal Nueva Prescripción -->
-<div class="modal-overlay" *ngIf="showModal">
-  <div class="modal-card modal-lg">
+<!-- Detalle: la misma hoja que se imprime -->
+<div class="modal-overlay" *ngIf="seleccionada as r" (click)="cerrar()">
+  <div class="modal-content modal-receta" role="dialog" aria-modal="true" aria-labelledby="titulo-receta" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>Emitir nueva receta médica</h2>
-      <button class="btn-close" (click)="cerrarModales()">×</button>
+      <h2 id="titulo-receta">Receta N.º {{ r.id }}</h2>
+      <button class="btn-close" (click)="cerrar()" aria-label="Cerrar">&times;</button>
     </div>
-    <div class="modal-body">
-      <div class="form-row-2">
-        <div class="form-group">
-          <label>Consulta médica vinculada *</label>
-          <select class="form-control" [(ngModel)]="form.consultaMedicaId" (change)="onConsultaChange()">
-            <option [value]="0">Elegí la consulta</option>
-            <option *ngFor="let c of consultasPaciente" [value]="c.id">
-              {{ c.fecha | date:'dd/MM/yyyy' }} - Motivo: {{ c.motivoConsulta }} (Dr. {{ c.profesionalNombre }})
-            </option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Profesional emisor *</label>
-          <select class="form-control" [(ngModel)]="form.profesionalId">
-            <option [value]="0">Elegí el profesional</option>
-            <option *ngFor="let pr of profesionales" [value]="pr.id">
-              Dr/a. {{ pr.nombre }} {{ pr.apellido }} (Mat: {{ pr.matricula }})
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Observaciones / indicaciones generales</label>
-        <textarea class="form-control" rows="2" [(ngModel)]="form.observaciones" placeholder="Indicaciones dietarias, precauciones, advertencias..."></textarea>
-      </div>
-
-      <div class="meds-section">
-        <div class="meds-section-header">
-          <h3>Medicamentos prescriptos</h3>
-          <button type="button" class="btn-secondary-sm" (click)="agregarDetalle()">
-            + Agregar fármaco
-          </button>
-        </div>
-
-        <div class="med-item-form" *ngFor="let det of form.detalles; let i = index">
-          <div class="med-form-top">
-            <span class="med-index">Fármaco #{{ i + 1 }}</span>
-            <button type="button" class="btn-text-danger" (click)="removerDetalle(i)" *ngIf="form.detalles.length > 1">
-              Eliminar
-            </button>
+    <div class="modal-body hoja-fondo">
+      <div id="receta-documento" class="hoja">
+        <header class="rx-encabezado">
+          <div>
+            <div class="rx-marca">Vitalis · Consultorio médico</div>
+            <div class="rx-titulo">Receta</div>
           </div>
-          <div class="form-row-4">
-            <div class="form-group">
-              <label>Medicamento *</label>
-              <select class="form-control" [(ngModel)]="det.medicamentoId">
-                <option [value]="0" disabled>Elegí un medicamento</option>
-                <option *ngFor="let m of medicamentos" [value]="m.id">
-                  {{ m.nombre }} {{ m.presentacion ? '(' + m.presentacion + ')' : '' }}
-                </option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Dosis *</label>
-              <input type="text" class="form-control" [(ngModel)]="det.dosis" placeholder="Ej: 500 mg, 1 comp" />
-            </div>
-            <div class="form-group">
-              <label>Frecuencia *</label>
-              <input type="text" class="form-control" [(ngModel)]="det.frecuencia" placeholder="Ej: cada 8 hs" />
-            </div>
-            <div class="form-group">
-              <label>Duración *</label>
-              <input type="text" class="form-control" [(ngModel)]="det.duracion" placeholder="Ej: 7 días" />
-            </div>
+          <div class="rx-numero">N.º {{ r.id }}<br />{{ r.fecha | date:"dd/MM/yyyy HH:mm" }}</div>
+        </header>
+
+        <div class="rx-bloque">
+          <div class="rx-rotulo">Profesional</div>
+          <div class="rx-dato" *ngIf="profesional(r.profesionalId) as pr; else sinProf">
+            <strong>{{ pr.nombre }} {{ pr.apellido }}</strong> · Médico/a · {{ pr.especialidadNombre }} · Matrícula {{ pr.matricula }}
           </div>
-          <div class="form-group">
-            <label>Indicaciones específicas</label>
-            <input type="text" class="form-control" [(ngModel)]="det.indicaciones" placeholder="Ej: tomar alejado de las comidas" />
-          </div>
+          <ng-template #sinProf><div class="rx-dato"><strong>{{ r.profesionalNombre }}</strong></div></ng-template>
         </div>
+
+        <div class="rx-bloque" *ngIf="paciente as p">
+          <div class="rx-rotulo">Paciente</div>
+          <div class="rx-dato">
+            <strong>{{ p.apellido }}, {{ p.nombre }}</strong> · DNI {{ dni(p) }} · Nac. {{ p.fechaNacimiento | date:'dd/MM/yyyy' }} ({{ edad(p) }} años)
+          </div>
+          <div class="rx-dato">Cobertura: {{ p.obraSocialNombre || 'Sin cobertura (particular)' }}<ng-container *ngIf="p.numeroAfiliado"> · Afiliado {{ p.numeroAfiliado }}</ng-container></div>
+        </div>
+
+        <div class="rx-bloque">
+          <div class="rx-rp">Rp/</div>
+          <ol class="rx-items">
+            <li *ngFor="let d of r.detalles">
+              <div class="rx-med"><strong>{{ d.medicamentoNombre }}</strong><ng-container *ngIf="d.medicamentoPresentacion"> · {{ d.medicamentoPresentacion }}</ng-container></div>
+              <div class="rx-cant" *ngIf="d.cantidad">Cantidad: {{ d.cantidad }} ({{ enLetras(d.cantidad) }}) {{ d.cantidad === 1 ? 'envase' : 'envases' }}</div>
+              <div class="rx-pos">{{ d.dosis }}, {{ d.frecuencia }}, durante {{ d.duracion }}.<ng-container *ngIf="d.indicaciones"> {{ d.indicaciones }}.</ng-container></div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="rx-bloque" *ngIf="consulta(r)?.diagnostico as dx">
+          <div class="rx-rotulo">Diagnóstico</div>
+          <div class="rx-dato">{{ dx }}</div>
+        </div>
+        <div class="rx-bloque" *ngIf="r.observaciones">
+          <div class="rx-rotulo">Observaciones</div>
+          <div class="rx-dato">{{ r.observaciones }}</div>
+        </div>
+
+        <div class="rx-firma">
+          <div class="rx-linea"></div>
+          <div>{{ r.profesionalNombre }}<ng-container *ngIf="profesional(r.profesionalId) as pr"> · Mat. {{ pr.matricula }}</ng-container></div>
+          <div class="rx-sin-firma">Sin firma digital</div>
+        </div>
+
+        <footer class="rx-leyenda">
+          <strong>No válida para dispensa.</strong> Documento generado por Vitalis con fines académicos (Trabajo Final de Analista de Sistemas).
+          Desde 2025 la receta válida es electrónica y se emite desde plataformas inscriptas en el ReNaPDiS, con firma digital del profesional,
+          matrícula validada y clave única de receta (Ley 27.553, Dec. 98/2023, Res. 2214/2025). Medicamentos por nombre genérico (Ley 25.649).
+        </footer>
       </div>
     </div>
-
     <div class="modal-footer">
-      <button class="btn-secondary" (click)="cerrarModales()">Cancelar</button>
-      <button class="btn-primary" (click)="guardarPrescripcion()" [disabled]="guardando">
-        {{ guardando ? 'Emitiendo...' : 'Guardar y Emitir Receta' }}
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Vista Previa / Detalle -->
-<div class="modal-overlay" *ngIf="showDetailModal && selectedPrescripcion">
-  <div class="modal-card modal-md">
-    <div class="modal-header">
-      <h2>Detalle de receta médica</h2>
-      <button class="btn-close" (click)="cerrarModales()">×</button>
-    </div>
-
-    <div class="modal-body" id="receta-print-content">
-      <div class="receta-print-box">
-        <div class="receta-head">
-          <div class="receta-title">RECETA MÉDICA OFICIAL</div>
-          <div class="receta-folio">Folio #{{ selectedPrescripcion.id }} | Fecha: {{ selectedPrescripcion.fecha | date:'dd/MM/yyyy HH:mm' }}</div>
-        </div>
-
-        <div class="receta-paciente-box">
-          <div><strong>Paciente:</strong> {{ selectedPrescripcion.pacienteNombre }}</div>
-          <div><strong>Profesional:</strong> Dr/a. {{ selectedPrescripcion.profesionalNombre }}</div>
-        </div>
-
-        <div class="receta-rp">
-          <div class="rp-symbol">Rp /</div>
-          <table class="receta-table">
-            <thead>
-              <tr>
-                <th>Medicamento</th>
-                <th>Dosis</th>
-                <th>Frecuencia</th>
-                <th>Duración</th>
-                <th>Indicaciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let det of selectedPrescripcion.detalles">
-                <td><strong>{{ det.medicamentoNombre }}</strong></td>
-                <td>{{ det.dosis }}</td>
-                <td>{{ det.frecuencia }}</td>
-                <td>{{ det.duracion }}</td>
-                <td>{{ det.indicaciones || '-' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="receta-obs" *ngIf="selectedPrescripcion.observaciones">
-          <strong>Observaciones:</strong> {{ selectedPrescripcion.observaciones }}
-        </div>
-
-        <div class="receta-firma">
-          <div class="firma-linea"></div>
-          <div>Firma y sello del profesional</div>
-          <div>Dr/a. {{ selectedPrescripcion.profesionalNombre }}</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="modal-footer">
-      <button class="btn-secondary" (click)="cerrarModales()">Cerrar</button>
-      <button class="btn-primary" (click)="imprimir(selectedPrescripcion)">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        Imprimir
-      </button>
+      <button class="btn-secondary" (click)="cerrar()">Cerrar</button>
+      <button class="btn-primary" (click)="imprimir(r)">Imprimir</button>
     </div>
   </div>
 </div>

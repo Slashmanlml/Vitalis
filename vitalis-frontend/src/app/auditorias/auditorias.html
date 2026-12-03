@@ -1,139 +1,216 @@
 <div class="page-container">
   <div class="page-header">
     <div>
-      <h1>Auditorías</h1>
-      <p>Trazabilidad y control de cambios en base de datos en tiempo real</p>
+      <h1>Trazabilidad y seguridad</h1>
+      <p>Quién hizo qué, cuándo y sobre qué paciente, y qué pasó con las cuentas. El registro lo escribe el sistema y nadie lo puede editar.</p>
     </div>
   </div>
 
+  <div class="vista-switch" role="tablist" aria-label="Qué mirar">
+    <button type="button" role="tab" [attr.aria-selected]="vista === 'registro'" [class.activo]="vista === 'registro'" (click)="vista = 'registro'">Cambios y lecturas</button>
+    <button type="button" role="tab" [attr.aria-selected]="vista === 'seguridad'" [class.activo]="vista === 'seguridad'" (click)="verSeguridad()">Seguridad de las cuentas</button>
+  </div>
+
+  <!-- ── Seguridad de las cuentas ── -->
+  <ng-container *ngIf="vista === 'seguridad'">
+    <p class="cargando-seg" *ngIf="cargandoSeguridad">Cargando…</p>
+    <ng-container *ngIf="!cargandoSeguridad && seguridad as s">
+      <section class="resumen-seg" aria-label="Resumen de los últimos 30 días">
+        <div class="seg-item"><span class="seg-valor">{{ s.ingresos }}</span><span class="seg-texto">ingresos al sistema</span></div>
+        <div class="seg-item" [class.alerta]="s.intentosFallidos > 0"><span class="seg-valor">{{ s.intentosFallidos }}</span><span class="seg-texto">contraseñas incorrectas</span></div>
+        <div class="seg-item" [class.alerta]="s.cuentasBloqueadas > 0"><span class="seg-valor">{{ s.cuentasBloqueadas }}</span><span class="seg-texto">cuentas bloqueadas por intentos</span></div>
+        <div class="seg-item"><span class="seg-valor">{{ s.cambiosDeContrasena }}</span><span class="seg-texto">cambios de contraseña</span></div>
+        <div class="seg-item"><span class="seg-valor">{{ s.desactivaciones + s.reactivaciones + s.cambiosDeRol }}</span><span class="seg-texto">altas, bajas y cambios de rol</span></div>
+      </section>
+
+      <section class="controles-seg" aria-labelledby="titulo-controles">
+        <h2 id="titulo-controles">Controles de seguridad que aplica Vitalis</h2>
+        <ul>
+          <li><strong>Contraseñas</strong> guardadas con hash (nunca en texto), con requisitos mínimos y cambio desde el perfil.</li>
+          <li><strong>Bloqueo temporal</strong> de la cuenta después de varios intentos fallidos y límite de pedidos por minuto en el ingreso y el registro.</li>
+          <li><strong>Sesión con token firmado</strong> que vence; cada pedido se autoriza en el servidor según el rol.</li>
+          <li><strong>Acceso por rol y por dato:</strong> la historia clínica solo la ve el equipo médico; cada médico opera sobre sus turnos.</li>
+          <li><strong>Trazabilidad:</strong> todo alta, cambio o baja queda con usuario, fecha, antes y después; las lecturas de historia clínica también. El registro no se edita.</li>
+          <li><strong>Datos mínimos fuera del sistema:</strong> los correos no llevan datos de salud y la pantalla de la sala muestra solo nombre e inicial.</li>
+          <li><strong>Encabezados de seguridad</strong> en el servidor web (política de contenido, sin incrustar en otros sitios).</li>
+        </ul>
+        <p class="normas-seg">Marco: Ley 25.326 (art. 9, seguridad de los datos) · Ley 26.529 (art. 13) · Ley 27.706 · referencias OWASP ASVS e ISO 27799.</p>
+      </section>
+
+      <div class="table-container">
+        <div class="contador-resultados barra-seg">
+          <span>{{ eventosSeguridad.length }} eventos del {{ s.desde | date:'dd/MM/yyyy':'UTC' }} al {{ s.hasta | date:'dd/MM/yyyy':'UTC' }}</span>
+          <select [(ngModel)]="filtroTipoSeguridad" aria-label="Tipo de evento">
+            <option value="">Todos los eventos</option>
+            <option *ngFor="let t of ['Ingreso','IntentoFallido','Bloqueo','CambioDeContrasena','Desactivacion','Reactivacion','CambioDeRol','AltaDeCuenta']" [value]="t">{{ $any(NOMBRE_EVENTO)[t] }}</option>
+          </select>
+        </div>
+        <table class="data-table tabla-traza">
+          <thead><tr><th scope="col" class="col-fecha">Fecha y hora</th><th scope="col">Cuenta</th><th scope="col">Evento</th><th scope="col">Hecho por</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let e of eventosSeguridad">
+              <td class="col-fecha">{{ e.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ e.cuenta }}</td>
+              <td><span class="evento-seg" [class.alerta]="e.tipo === 'IntentoFallido' || e.tipo === 'Bloqueo'">{{ NOMBRE_EVENTO[e.tipo] }}</span><span class="sub" *ngIf="e.detalle"> · {{ e.detalle }}</span></td>
+              <td>{{ e.autor ? nombreUsuario(e.autor) : 'La misma cuenta' }}</td>
+            </tr>
+            <tr *ngIf="!eventosSeguridad.length"><td colspan="4" class="empty-state">No hubo eventos de ese tipo en el período.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="nota-seg">Los intentos con un correo que no existe no se pueden atribuir a una cuenta: quedan en el registro técnico del servidor.</p>
+    </ng-container>
+  </ng-container>
+
+  <ng-container *ngIf="vista === 'registro'">
   <div class="filters-panel">
-    <div class="search-box">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="text" placeholder="Buscar por usuario o número de registro..." [(ngModel)]="searchTerm" (input)="filtrar(true)" aria-label="Buscar" />
+    <div class="filtro-paciente">
+      <label for="traza-paciente">Paciente</label>
+      <app-buscador-paciente idCampo="traza-paciente" [pacientes]="pacientes" [pacienteId]="pacienteId"
+                             (pacienteElegido)="elegirPaciente($event)"></app-buscador-paciente>
     </div>
 
     <div class="filter-group">
-      <label for="filtro-accion">Acción:</label>
-      <select id="filtro-accion" [(ngModel)]="selectedAccion" (change)="filtrar()">
-        <option value="">Todas</option>
-        <option value="CREAR">Alta de registro</option>
-        <option value="MODIFICAR">Modificación</option>
-        <option value="ELIMINAR">Baja de registro</option>
-        <option value="CONSULTAR">Lectura de historia clínica</option>
-      </select>
+      <label for="filtro-usuario">Usuario</label>
+      <input id="filtro-usuario" type="search" placeholder="Correo del usuario" [(ngModel)]="textoUsuario" (input)="filtrar(true)" />
     </div>
 
     <div class="filter-group">
-      <label for="filtro-tabla">Sobre:</label>
-      <select id="filtro-tabla" [(ngModel)]="selectedTabla" (change)="filtrar()">
+      <label for="filtro-accion">Qué hizo</label>
+      <select id="filtro-accion" [(ngModel)]="accion" (change)="filtrar()">
         <option value="">Todo</option>
-        <option *ngFor="let t of uniqueTablas" [ngValue]="t">{{ nombreTabla(t) }}</option>
+        <option value="CONSULTAR">Leyó una historia clínica</option>
+        <option value="CREAR">Dio de alta</option>
+        <option value="MODIFICAR">Cambió</option>
+        <option value="ELIMINAR">Dio de baja</option>
       </select>
+    </div>
+
+    <div class="filter-group">
+      <label for="filtro-tabla">Sobre</label>
+      <select id="filtro-tabla" [(ngModel)]="tabla" (change)="filtrar()">
+        <option value="">Todo</option>
+        <option *ngFor="let t of tablas" [ngValue]="t">{{ nombreTabla(t) }}</option>
+      </select>
+    </div>
+
+    <div class="filtros-fechas-traza">
+      <div class="filter-group">
+      <label for="filtro-desde">Desde</label>
+      <input id="filtro-desde" type="date" [(ngModel)]="desde" (change)="filtrar()" />
+      </div>
+      <div class="filter-group">
+      <label for="filtro-hasta">Hasta</label>
+      <input id="filtro-hasta" type="date" [(ngModel)]="hasta" (change)="filtrar()" />
+      </div>
+
+      <button type="button" class="btn-limpiar" *ngIf="hayFiltros" (click)="limpiarFiltros()">Limpiar filtros</button>
     </div>
   </div>
+
+  <!-- Accesos a la HC del paciente elegido -->
+  <section class="panel-accesos" *ngIf="pacienteId" aria-labelledby="titulo-accesos">
+    <h2 id="titulo-accesos">¿Quién leyó la historia clínica de {{ pacienteNombre }}?</h2>
+    <p *ngIf="totalLecturas === 0">Nadie la abrió todavía.</p>
+    <ul *ngIf="totalLecturas > 0" class="lista-lectores">
+      <li *ngFor="let l of lectores">
+        <strong>{{ l.usuario }}</strong> · {{ l.veces }} {{ l.veces === 1 ? 'vez' : 'veces' }} · última: {{ l.ultima | date:'dd/MM/yyyy HH:mm' }}
+      </li>
+    </ul>
+    <p class="nota">Se registra cada vez que alguien abre la historia clínica, aunque no cambie nada.</p>
+  </section>
 
   <div class="table-container" [class.cargando]="cargando">
-    <table class="data-table">
+    <p class="resultado-total" *ngIf="!cargando">{{ total }} {{ total === 1 ? 'registro' : 'registros' }}</p>
+    <table class="data-table tabla-traza">
+      <caption class="sr-only">Registro de trazabilidad</caption>
       <thead>
         <tr>
-          <th>Fecha y hora</th>
-          <th>Usuario</th>
-          <th>Acción</th>
-          <th>Sobre</th>
-          <th>Registro</th>
-          <th>Detalle</th>
+          <th scope="col" class="col-fecha">Fecha y hora</th>
+          <th scope="col">Usuario</th>
+          <th scope="col" class="col-accion">Qué hizo</th>
+          <th scope="col">Sobre</th>
+          <th scope="col">Paciente</th>
+          <th scope="col" class="col-ver"><span class="sr-only">Detalle</span></th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let log of logs">
-          <td>{{ log.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
-          <td>
-            <span class="cell-email">{{ log.usuarioEmail === 'sistema' || !log.usuarioEmail ? 'Sistema (automático)' : log.usuarioEmail }}</span>
-          </td>
+          <td class="col-fecha">{{ log.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td><span class="cell-email">{{ nombreUsuario(log.usuarioEmail) }}</span></td>
           <td>
             <span class="action-badge" [ngClass]="{
               'badge-crear': log.accion === 'CREAR',
               'badge-modificar': log.accion === 'MODIFICAR',
               'badge-eliminar': log.accion === 'ELIMINAR',
               'badge-consultar': log.accion === 'CONSULTAR'
-            }">
-              {{ nombreAccion(log.accion) }}
-            </span>
+            }">{{ nombreAccion(log.accion, log.tabla) }}</span>
           </td>
-          <td><span class="badge-table">{{ nombreTabla(log.tabla) }}</span></td>
-          <td><code>#{{ log.clavePrimaria }}</code></td>
           <td>
-            <button class="btn-secondary btn-sm" (click)="verDetalles(log)">
-              Ver cambios
-            </button>
+            <ng-container *ngIf="log.accion !== 'CONSULTAR'">{{ nombreTabla(log.tabla) }} <span class="clave">N.º {{ log.clavePrimaria }}</span></ng-container>
+            <ng-container *ngIf="log.accion === 'CONSULTAR'">Historia clínica</ng-container>
+          </td>
+          <td>
+            <span *ngIf="log.pacienteNombre">{{ log.pacienteNombre }}</span>
+            <span *ngIf="!log.pacienteNombre && log.pacienteId" class="sin-dato">N.º {{ log.pacienteId }} (ya no figura)</span>
+            <span *ngIf="!log.pacienteId" class="sin-dato">—</span>
+          </td>
+          <td class="col-ver">
+            <button type="button" class="btn-secondary btn-sm" (click)="verDetalle(log)"
+                    [attr.aria-label]="'Ver detalle del registro del ' + (log.fecha | date:'dd/MM/yyyy HH:mm')">Ver</button>
           </td>
         </tr>
         <tr *ngIf="!cargando && logs.length === 0">
-          <td colspan="6" class="empty-state">No se encontraron registros de auditoría</td>
+          <td colspan="6" class="empty-state">No hay registros con esos filtros.</td>
         </tr>
       </tbody>
     </table>
     <app-paginador [total]="total" [pagina]="pagina" [tamanio]="tamanioPagina" (paginaChange)="irAPagina($event)"></app-paginador>
   </div>
+  </ng-container>
 </div>
 
-<!-- Modal Detalle Auditoria -->
-<div class="modal-overlay" *ngIf="showModal" (click)="cerrarModal()">
-  <div class="modal-content modal-lg" (click)="$event.stopPropagation()">
+<!-- Detalle -->
+<div class="modal-overlay" *ngIf="seleccionado as s" (click)="cerrarDetalle()">
+  <div class="modal-content modal-lg" role="dialog" aria-modal="true" aria-labelledby="titulo-detalle" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>{{ nombreAccion(selectedLog?.accion || '') }} · {{ nombreTabla(selectedLog?.tabla || '') }} #{{ selectedLog?.clavePrimaria }}</h2>
-      <button class="btn-close" (click)="cerrarModal()">&times;</button>
+      <h2 id="titulo-detalle">{{ nombreAccion(s.accion, s.tabla) }}<ng-container *ngIf="s.accion !== 'CONSULTAR'"> · {{ nombreTabla(s.tabla) }} N.º {{ s.clavePrimaria }}</ng-container></h2>
+      <button type="button" class="btn-close" aria-label="Cerrar" (click)="cerrarDetalle()">&times;</button>
     </div>
-    
+
     <div class="modal-body">
-      <div class="audit-meta-info">
-        <div><strong>Usuario:</strong> {{ selectedLog?.usuarioEmail === 'sistema' || !selectedLog?.usuarioEmail ? 'Sistema (automático)' : selectedLog?.usuarioEmail }}</div>
-        <div><strong>Fecha:</strong> {{ selectedLog?.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</div>
-        <div><strong>Acción:</strong> {{ nombreAccion(selectedLog?.accion || '') }}</div>
-      </div>
+      <dl class="audit-meta-info">
+        <div><dt>Usuario</dt><dd>{{ nombreUsuario(s.usuarioEmail) }}</dd></div>
+        <div><dt>Fecha</dt><dd>{{ s.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</dd></div>
+        <div *ngIf="s.pacienteId"><dt>Paciente</dt><dd>{{ s.pacienteNombre || ('N.º ' + s.pacienteId) }}</dd></div>
+      </dl>
 
-      <div class="aviso-clinico" *ngIf="selectedLog?.contenidoClinicoOculto">
+      <div class="aviso-clinico" *ngIf="s.contenidoClinicoOculto">
         <strong>Contenido protegido por secreto profesional.</strong>
-        Queda registrado quién hizo qué y cuándo, pero el contenido de la historia clínica
-        solo lo ve el equipo médico (Ley 26.529).
-        <span *ngIf="detalleLectura"> Detalle: {{ detalleLectura }}</span>
+        Queda registrado quién lo hizo y cuándo; el contenido de la historia clínica solo lo ve el equipo médico (Ley 26.529).
       </div>
 
-      <div class="comparison-grid" *ngIf="!selectedLog?.contenidoClinicoOculto">
-        <div class="comparison-column">
-          <h3>Estado anterior</h3>
-          <div class="json-viewer" *ngIf="parsedValoresAnteriores">
-            <div *ngFor="let key of clavesAnteriores" class="json-row">
-              <span class="json-key">{{ key }}:</span>
-              <span class="json-val">{{ parsedValoresAnteriores[key] !== null ? parsedValoresAnteriores[key] : 'null' }}</span>
-            </div>
-          </div>
-          <div class="empty-state-json" *ngIf="!parsedValoresAnteriores">
-            (No existe - registro nuevo)
-          </div>
-        </div>
-
-        <div class="comparison-column">
-          <h3>Estado nuevo</h3>
-          <div class="json-viewer" *ngIf="parsedValoresNuevos">
-            <div *ngFor="let key of clavesNuevas" class="json-row">
-              <span class="json-key" [ngClass]="{'modified-key': parsedValoresAnteriores && parsedValoresAnteriores[key] !== parsedValoresNuevos[key]}">
-                {{ key }}:
-              </span>
-              <span class="json-val" [ngClass]="{'modified-val': parsedValoresAnteriores && parsedValoresAnteriores[key] !== parsedValoresNuevos[key]}">
-                {{ parsedValoresNuevos[key] !== null ? parsedValoresNuevos[key] : 'null' }}
-              </span>
-            </div>
-          </div>
-          <div class="empty-state-json" *ngIf="!parsedValoresNuevos">
-            (No existe - registro eliminado)
-          </div>
-        </div>
-      </div>
+      <table class="tabla-cambios" *ngIf="cambios.length > 0">
+        <thead>
+          <tr>
+            <th scope="col">Dato</th>
+            <th scope="col" *ngIf="s.accion !== 'CREAR'">{{ s.accion === 'MODIFICAR' ? 'Antes' : 'Tenía' }}</th>
+            <th scope="col" *ngIf="s.accion !== 'ELIMINAR'">{{ s.accion === 'MODIFICAR' ? 'Después' : 'Valor' }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of cambios">
+            <th scope="row">{{ c.etiqueta }}</th>
+            <td *ngIf="s.accion !== 'CREAR'" [class.valor-anterior]="s.accion === 'MODIFICAR'">{{ c.antes }}</td>
+            <td *ngIf="s.accion !== 'ELIMINAR'" [class.valor-nuevo]="s.accion === 'MODIFICAR'">{{ c.despues }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="sin-dato" *ngIf="cambios.length === 0 && !s.contenidoClinicoOculto && s.accion !== 'CONSULTAR'">El registro no guarda campos para mostrar.</p>
     </div>
-    
+
     <div class="modal-footer">
-      <button class="btn-primary" (click)="cerrarModal()">Cerrar</button>
+      <button type="button" class="btn-primary" (click)="cerrarDetalle()">Cerrar</button>
     </div>
   </div>
 </div>

@@ -18,10 +18,13 @@ public class PrescripcionDetalleDto
     public int Id { get; set; }
     public int MedicamentoId { get; set; }
     public string MedicamentoNombre { get; set; } = string.Empty;
+    /// <summary>Presentación del medicamento (concentración y forma), para el documento de la receta.</summary>
+    public string? MedicamentoPresentacion { get; set; }
     public string Dosis { get; set; } = string.Empty;
     public string Frecuencia { get; set; } = string.Empty;
     public string Duracion { get; set; } = string.Empty;
     public string? Indicaciones { get; set; }
+    public int? Cantidad { get; set; }
 }
 
 public class CrearPrescripcionDto
@@ -40,4 +43,6 @@ public class CrearPrescripcionDetalleDto
     public string Frecuencia { get; set; } = string.Empty;
     public string Duracion { get; set; } = string.Empty;
     public string? Indicaciones { get; set; }
+    /// <summary>Envases a dispensar (1 a 99). Opcional.</summary>
+    public int? Cantidad { get; set; }
 }

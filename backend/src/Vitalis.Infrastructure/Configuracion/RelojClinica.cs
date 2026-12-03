@@ -40,4 +40,10 @@ public class RelojClinica : IRelojClinica
 
         return TimeZoneInfo.ConvertTimeFromUtc(utc, _zona);
     }
+
+    public DateTime DesdeHoraDeLaClinica(DateTime horaClinica)
+    {
+        var local = DateTime.SpecifyKind(horaClinica, DateTimeKind.Unspecified);
+        return DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(local, _zona), DateTimeKind.Utc);
+    }
 }

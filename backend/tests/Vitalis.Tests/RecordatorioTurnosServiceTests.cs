@@ -32,10 +32,6 @@ public class MockEmailServiceForRecordatorios : IEmailService
     public Task<IEnumerable<EmailLog>> GetEmailLogsAsync(string? origen = null, string? evento = null, string? estado = null) =>
         Task.FromResult<IEnumerable<EmailLog>>(new List<EmailLog>());
 
-    public Task<EmailLog> SimularEnvioAsync(string to, string tipoNotificacion, string? asuntoPersonalizado = null, string? cuerpoPersonalizado = null) =>
-        Task.FromResult(new EmailLog());
-
-    public Task<bool> EliminarLogAsync(int id) => Task.FromResult(true);
 }
 
 public class RecordatorioTurnosServiceTests

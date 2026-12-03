@@ -305,4 +305,58 @@ public class LiquidacionServiceTests
         });
         await invertida.Should().ThrowAsync<ValidationException>();
     }
+
+    // ── Revisión pre-mesa (H-46) ─────────────────────────────────────────
+
+    [Fact]
+    public async Task CrearAsync_No_Paga_Turnos_En_Atencion_Sin_Cerrar()
+    {
+        _context.Turnos.AddRange(
+            NuevoTurno(1, profesionalId: 1, obraSocialId: ObraSocialOsdeId, new DateTime(2026, 1, 15), "Atendido"),
+            NuevoTurno(2, profesionalId: 1, obraSocialId: ObraSocialOsdeId, new DateTime(2026, 1, 16), "En Atencion"),
+            NuevoTurno(3, profesionalId: 1, obraSocialId: ObraSocialOsdeId, new DateTime(2026, 1, 17), "En Espera"));
+        await _context.SaveChangesAsync();
+
+        var r = await _service.CrearAsync(new CrearLiquidacionDto { ProfesionalId = 1, PeriodoDesde = PeriodoDesde, PeriodoHasta = PeriodoHasta });
+
+        r.Total.Should().Be(2560m, "solo el turno atendido; los otros todavía no terminaron");
+    }
+
+    [Fact]
+    public async Task CrearAsync_Rechaza_Un_Periodo_Que_Llega_Hasta_Hoy()
+    {
+        var hoy = DateTime.UtcNow.Date;
+        _context.Turnos.Add(NuevoTurno(1, profesionalId: 1, obraSocialId: ObraSocialOsdeId, hoy.AddDays(-1).AddHours(12), "Atendido"));
+        await _context.SaveChangesAsync();
+
+        var act = () => _service.CrearAsync(new CrearLiquidacionDto { ProfesionalId = 1, PeriodoDesde = hoy.AddDays(-5), PeriodoHasta = hoy });
+
+        await act.Should().ThrowAsync<Vitalis.Domain.Exceptions.ValidationException>().WithMessage("*períodos cerrados*");
+    }
+
+    [Fact]
+    public async Task CrearAsync_Usa_Los_Dias_De_La_Clinica()
+    {
+        var servicio = new LiquidacionService(_context, new RelojDePrueba());
+        // 22:00 del 31/1 en la clínica = 01:00 UTC del 1/2: es de enero.
+        _context.Turnos.Add(NuevoTurno(1, profesionalId: 1, obraSocialId: ObraSocialOsdeId, new DateTime(2026, 2, 1, 1, 0, 0), "Atendido"));
+        // 23:00 UTC del 31/12 = 20:00 del 31/12 en la clínica: es de diciembre, no de enero.
+        _context.Turnos.Add(NuevoTurno(2, profesionalId: 1, obraSocialId: ObraSocialOsdeId, new DateTime(2025, 12, 31, 23, 0, 0), "Atendido"));
+        await _context.SaveChangesAsync();
+
+        var r = await servicio.CrearAsync(new CrearLiquidacionDto { ProfesionalId = 1, PeriodoDesde = PeriodoDesde, PeriodoHasta = PeriodoHasta });
+
+        r.Total.Should().Be(2560m);
+    }
+
+    [Theory]
+    [InlineData("OSDE", 2560)]
+    [InlineData("PAMI", 1400)]
+    [InlineData("IOMA", 1800)]
+    [InlineData("PART", 3600)]
+    [InlineData(null, 3600)]
+    public void La_tabla_de_honorarios_es_una_sola(string? codigo, int esperado)
+    {
+        Vitalis.Domain.Constants.TarifasHonorarios.HonorarioPorConsulta(codigo).Should().Be(esperado);
+    }
 }

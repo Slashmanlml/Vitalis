@@ -1,3 +1,4 @@
+import { MigasComponent } from '../shared/migas';
 import { Component, OnInit, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +10,7 @@ import { ProfesionalService } from '../services/profesional.service';
 import { SearchService, SearchResults, SearchItem } from '../services/search.service';
 import { ToastService } from '../services/toast.service';
 import { decodeToken, obtenerNombreUsuario, obtenerRolUsuario, obtenerEmailUsuario } from '../utils/jwt.util';
+import { Pantalla, rolPuedeVer } from '../utils/accesos';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -17,13 +19,20 @@ import { decodeToken, obtenerNombreUsuario, obtenerRolUsuario, obtenerEmailUsuar
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [CommonModule, RouterModule, FormsModule, MigasComponent],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })
 export class DashboardComponent implements OnInit {
   nombreUsuario: string = 'Usuario Vitalis';
+  /** El menú muestra cada pantalla con la misma tabla que usa el guard de rutas. */
+  puede(pantalla: Pantalla): boolean {
+    return rolPuedeVer(this.rolUsuario, pantalla);
+  }
+
   esRutaRaiz: boolean = true;
+  /** La médica ve solo lo de su ámbito: su jornada, sus pacientes, sus recetas. */
+  get esMedico(): boolean { return this.rolUsuario === 'Medico'; }
   rolUsuario: string = 'Administrador';
   emailUsuario: string = '';
 
@@ -38,6 +47,7 @@ export class DashboardComponent implements OnInit {
   proximos: TurnoProximo[] = [];
   turnosHoyTotal = 0;
   pendientesHoy = 0;
+  atendidosHoy = 0;
   hoyTexto = '';
   private profesionalIdUsuario: number | null = null;
 
@@ -206,8 +216,15 @@ export class DashboardComponent implements OnInit {
     if (!this.veAgenda) return this.bajadaCobros;
     if (this.turnosHoyTotal === 0) return 'Hoy no hay turnos agendados.';
     const turnos = `${this.turnosHoyTotal} turno${this.turnosHoyTotal === 1 ? '' : 's'} hoy`;
-    if (this.pendientesHoy === 0) return `${turnos}, todos confirmados.`;
-    return `${turnos}, ${this.pendientesHoy} sin confirmar.`;
+    // Decir el estado real del día: a la noche, "todos confirmados" de turnos ya
+    // atendidos no informa nada.
+    if (this.atendidosHoy === this.turnosHoyTotal) return `${turnos}, todos atendidos.`;
+    const partes: string[] = [];
+    if (this.atendidosHoy > 0) partes.push(`${this.atendidosHoy} atendido${this.atendidosHoy === 1 ? '' : 's'}`);
+    const porAtender = this.turnosHoyTotal - this.atendidosHoy;
+    partes.push(`${porAtender} por atender`);
+    if (this.pendientesHoy > 0) partes.push(`${this.pendientesHoy} sin confirmar`);
+    return `${turnos}: ${partes.join(', ')}.`;
   }
 
   private actualizarRutaRaiz(): void {
@@ -219,7 +236,8 @@ export class DashboardComponent implements OnInit {
     this.cargando = true;
     forkJoin({
       profesionales: this.profesionalService.obtenerTodos(),
-      turnos: this.turnoService.obtenerTodos()
+      // Solo los de hoy: antes bajaba la agenda histórica entera para contar un día.
+      turnos: this.turnoService.obtenerDeHoy()
     }).subscribe({
       next: ({ profesionales, turnos }) => {
         this.resolverProfesionalDelUsuario(profesionales);
@@ -242,6 +260,35 @@ export class DashboardComponent implements OnInit {
 
         this.turnosHoyTotal = vigentes.length;
         this.pendientesHoy = pendientes;
+        this.atendidosHoy = atendidos;
+
+        if (this.esMedico) {
+          // La médica ve SU jornada clínica, no la gestión de la agenda (03/12).
+          const enSala = vigentes.filter(t => t.estado === 'En Espera').length;
+          const porAtender = vigentes.filter(t => !['Atendido', 'Ausente'].includes(t.estado)).length;
+          this.indicadores = [
+            { etiqueta: 'Mis turnos de hoy', valor: vigentes.length, tono: 'neutro', detalle: '' },
+            { etiqueta: 'En sala ahora', valor: enSala, tono: 'warning', detalle: enSala ? 'Te están esperando' : 'Nadie esperando' },
+            { etiqueta: 'Por atender', valor: porAtender, tono: 'primary', detalle: '' },
+            { etiqueta: 'Ya atendidos', valor: atendidos, tono: 'success', detalle: this.porcentaje(atendidos, vigentes.length) }
+          ];
+          this.proximos = vigentes
+            .filter(t => !['Atendido', 'Ausente'].includes(t.estado))
+            .sort((a, b) => +new Date(a.fechaHora) - +new Date(b.fechaHora))
+            .slice(0, 6)
+            .map(t => ({
+              id: t.id,
+              hora: this.formatearHora(new Date(t.fechaHora)),
+              paciente: t.pacienteNombre,
+              profesional: t.obraSocialNombre,
+              estado: t.estado === 'En Espera' ? 'En sala' : t.estado === 'En Atencion' ? 'En consulta' : 'Todavía no llegó',
+              clase: t.estado === 'En Espera' ? 'estado-pendiente' : t.estado === 'En Atencion' ? 'estado-confirmado' : 'estado-atendido',
+              atendible: t.estado === 'En Espera' || t.estado === 'En Atencion'
+            }));
+          this.cargaHoy = [];
+          this.cargando = false;
+          return;
+        }
 
         this.indicadores = [
           { etiqueta: 'Turnos de hoy', valor: vigentes.length, tono: 'neutro',
@@ -347,6 +394,9 @@ export interface CargaProfesional {
 }
 
 export interface TurnoProximo {
+  id?: number;
+  /** La médica puede abrir la atención desde el inicio (paciente en sala o en consulta). */
+  atendible?: boolean;
   hora: string;
   paciente: string;
   profesional: string;

@@ -51,13 +51,31 @@ export class LiquidacionesComponent implements OnInit {
     });
   }
 
-  abrirModal() {
+  /** Último día que se puede liquidar: ayer. El servidor solo liquida períodos
+   *  cerrados (H-46); si el período llegara a hoy, las atenciones que falten
+   *  registrar quedarían afuera de toda liquidación. */
+  get ultimoDiaLiquidable(): string {
     const hoy = new Date();
-    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    return fechaLocalISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1));
+  }
+
+  get periodoAbierto(): boolean {
+    return !!this.form.periodoHasta && this.form.periodoHasta > this.ultimoDiaLiquidable;
+  }
+
+  get periodoInvertido(): boolean {
+    return !!this.form.periodoDesde && !!this.form.periodoHasta && this.form.periodoDesde > this.form.periodoHasta;
+  }
+
+  abrirModal() {
+    // Del 1 del mes hasta ayer (el 1 de cada mes: el mes anterior completo).
+    const ayer = new Date();
+    ayer.setDate(ayer.getDate() - 1);
+    const inicio = new Date(ayer.getFullYear(), ayer.getMonth(), 1);
     this.form = {
       profesionalId: 0,
       periodoDesde: fechaLocalISO(inicio),
-      periodoHasta: fechaLocalISO(hoy)
+      periodoHasta: fechaLocalISO(ayer)
     };
     this.showModal = true;
   }

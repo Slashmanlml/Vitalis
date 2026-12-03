@@ -1,5 +1,21 @@
-
 .badge-code { background: var(--color-primary-bg); color: var(--color-primary); padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.cell-price { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.info-arancel {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  border-left: 3px solid var(--color-primary);
+  color: var(--text-secondary);
+  font-size: .86rem;
+}
+
+.ayuda-campo {
+  display: block;
+  margin-top: 4px;
+  font-size: .78rem;
+  color: var(--text-muted);
+}
 
 /* Responsividad */
 @media (max-width: 768px) {

@@ -30,4 +30,9 @@ export class UsuarioService {
   desactivar(id: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/${id}`);
   }
+
+  /** Vuelve a habilitar una cuenta desactivada. */
+  reactivar(id: number): Observable<any> {
+    return this.http.put(`${this.apiUrl}/${id}/reactivar`, {});
+  }
 }

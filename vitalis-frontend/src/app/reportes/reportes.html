@@ -3,16 +3,16 @@
   <div class="page-header">
     <div>
       <h1>Reportes</h1>
-      <p>Métricas consolidadas de agenda, rendimiento clínico y gestión financiera</p>
+      <p>Las preguntas de gestión del consultorio, para un período y comparadas con el anterior</p>
     </div>
     <div class="header-actions">
-      <button class="btn-secondary" (click)="exportarResumen()" *ngIf="pestanaActiva === 'agenda'" [disabled]="!estadisticas">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Exportar resumen
+      <button class="btn-secondary" (click)="imprimirInformeAgenda()" *ngIf="pestanaActiva === 'agenda'" [disabled]="!reporteAgenda">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Imprimir informe
       </button>
-      <button class="btn-secondary" (click)="exportarResumenFinanciero()" *ngIf="pestanaActiva === 'financiero'" [disabled]="!resumenFinanciero">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Exportar CSV financiero
+      <button class="btn-secondary" (click)="imprimirInformeFinanciero()" *ngIf="pestanaActiva === 'financiero'" [disabled]="!resumenFinanciero">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Imprimir informe
       </button>
     </div>
   </div>
@@ -24,7 +24,7 @@
       [class.activa]="pestanaActiva === 'agenda'" 
       (click)="cambiarPestana('agenda')">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-      Actividad de agenda
+      Agenda
     </button>
     <button 
       class="tab-btn" 
@@ -39,42 +39,164 @@
        PESTAÑA 1: AGENDA Y TURNOS (EXISTENTE)
        ========================================================================= -->
   <ng-container *ngIf="pestanaActiva === 'agenda'">
-    <p class="cargando" *ngIf="cargando">Cargando indicadores…</p>
 
-    <ng-container *ngIf="!cargando && estadisticas as e">
-      <!-- Indicadores principales -->
-      <div class="kpis">
-        <div class="kpi">
-          <span class="kpi-label">Total de turnos</span>
-          <span class="kpi-valor">{{ e.totalTurnos }}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-confirmado"></i> Confirmados</span>
-          <span class="kpi-valor">{{ e.confirmados }}</span>
-          <span class="kpi-sub">{{ e.totalTurnos ? (e.confirmados / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-pendiente"></i> Sin confirmar</span>
-          <span class="kpi-valor">{{ e.pendientes }}</span>
-          <span class="kpi-sub">{{ e.totalTurnos ? (e.pendientes / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-atendido"></i> Atendidos</span>
-          <span class="kpi-valor">{{ e.atendidos }}</span>
-          <span class="kpi-sub">{{ e.totalTurnos ? (e.atendidos / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-cancelado"></i> Cancelados</span>
-          <span class="kpi-valor">{{ e.cancelados }}</span>
-          <span class="kpi-sub">{{ e.totalTurnos ? (e.cancelados / e.totalTurnos | percent:'1.0-0') : '—' }} del total</span>
+    <!-- Período: todo el reporte responde a estas fechas -->
+    <div class="filtros-financiero-bar panel">
+      <div class="filtros-fechas">
+        <label><span>Desde</span><input type="date" [(ngModel)]="desdeAgenda" (change)="cargarAgenda()" /></label>
+        <label><span>Hasta</span><input type="date" [(ngModel)]="hastaAgenda" (change)="cargarAgenda()" /></label>
+        <div class="acciones-fechas">
+          <button class="btn-secondary" (click)="periodoAgenda('mes')">Este mes</button>
+          <button class="btn-secondary" (click)="periodoAgenda('mesAnterior')">Mes anterior</button>
+          <button class="btn-secondary" (click)="periodoAgenda('30')">Últimos 30 días</button>
         </div>
       </div>
+      <p class="periodo-leyenda" *ngIf="reporteAgenda as r">
+        Período: <strong>{{ periodo(r.desde, r.hasta) }}</strong> · se compara con el {{ periodo(r.anteriorDesde, r.anteriorHasta) }}
+      </p>
+    </div>
 
+    <p class="cargando" *ngIf="cargandoAgenda">Calculando la agenda del período…</p>
+
+    <ng-container *ngIf="!cargandoAgenda && reporteAgenda as r">
+      <div class="lecturas">
+        <section class="lectura">
+          <h2>¿Cuánto se atendió?</h2>
+          <p class="lectura-sub">Turnos cerrados con su consulta registrada</p>
+          <dl>
+            <div class="destacado"><dt>Atenciones</dt><dd>{{ r.actual.atendidos }}</dd></div>
+            <div><dt>Pacientes distintos</dt><dd>{{ r.actual.pacientesAtendidos }}</dd></div>
+            <div><dt>Pacientes nuevos</dt><dd>{{ r.actual.pacientesNuevos }}</dd></div>
+          </dl>
+          <p class="comparacion" *ngIf="comparacion" [attr.data-sentido]="comparacion.atendidos.sentido">Atenciones: {{ comparacion.atendidos.texto }}</p>
+        </section>
+
+        <section class="lectura">
+          <h2>¿Cuánto de la agenda se usó?</h2>
+          <p class="lectura-sub">Turnos dados sobre los horarios libres de la grilla</p>
+          <dl>
+            <div class="destacado"><dt>Ocupación</dt><dd>{{ r.actual.ocupacion !== null ? (r.actual.ocupacion | percent:'1.0-0') : '—' }}</dd></div>
+            <div><dt>Turnos dados</dt><dd>{{ r.actual.turnosDados }}</dd></div>
+            <div><dt>Horarios disponibles</dt><dd>{{ r.actual.horariosDisponibles }}</dd></div>
+            <div *ngIf="r.actual.proximos > 0"><dt>Todavía por atender</dt><dd>{{ r.actual.proximos }}</dd></div>
+          </dl>
+          <p class="comparacion" *ngIf="comparacion" [attr.data-sentido]="comparacion.ocupacion.sentido">{{ comparacion.ocupacion.texto }}</p>
+        </section>
+
+        <section class="lectura">
+          <h2>¿Quién no vino?</h2>
+          <p class="lectura-sub">Ausentes registrados por recepción y turnos que nadie cerró</p>
+          <dl>
+            <div class="destacado" [class.alerta]="r.actual.ausentes > 0"><dt>No vinieron</dt><dd>{{ r.actual.ausentes }}</dd></div>
+            <div><dt>Ausentismo</dt><dd>{{ r.actual.tasaAusentismo !== null ? (r.actual.tasaAusentismo | percent:'1.0-1') : '—' }}</dd></div>
+            <div><dt>Sin cerrar</dt><dd>{{ r.actual.sinAtender }}</dd></div>
+            <div><dt>Cancelados</dt><dd>{{ r.actual.cancelados }}</dd></div>
+          </dl>
+          <p class="comparacion" *ngIf="comparacion" [attr.data-sentido]="comparacion.cancelados.sentido">Cancelados: {{ comparacion.cancelados.texto }}</p>
+          <p class="nota">Vitalis no tiene un estado "ausente": acá se ven juntos los que no vinieron y los que quedaron sin cerrar en la sala.</p>
+        </section>
+      </div>
+
+      <section class="panel panel-ancho">
+        <header class="panel-header">
+          <h2>Por profesional</h2>
+          <span class="panel-sub">Ocupación = turnos dados ÷ horarios de su grilla sin bloqueos</span>
+        </header>
+        <div class="table-container" *ngIf="r.porProfesional.length; else sinProfesionales">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Profesional</th>
+                <th scope="col" class="num">Turnos dados</th>
+                <th scope="col" class="num">Atendidos</th>
+                <th scope="col" class="num">No vinieron</th>
+                <th scope="col" class="num">Sin cerrar</th>
+                <th scope="col" class="num">Cancelados</th>
+                <th scope="col" class="num">Ocupación</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of r.porProfesional">
+                <td><strong>{{ p.profesional }}</strong><br /><span class="sub">{{ p.especialidad }}</span></td>
+                <td class="num">{{ p.turnosDados }}</td>
+                <td class="num">{{ p.atendidos }}</td>
+                <td class="num">{{ p.ausentes }}</td>
+                <td class="num">{{ p.sinAtender }}</td>
+                <td class="num">{{ p.cancelados }}</td>
+                <td class="num">{{ p.ocupacion !== null ? (p.ocupacion | percent:'1.0-0') : '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #sinProfesionales><p class="vacio">No hubo turnos en el período.</p></ng-template>
+      </section>
+
+      <div class="grilla-paneles">
+        <section class="panel">
+          <header class="panel-header"><h2>Atenciones por cobertura</h2><span class="panel-sub">Quién paga la consulta</span></header>
+          <div class="barras" *ngIf="barrasCobertura.length; else sinCobertura">
+            <div class="barra-fila" *ngFor="let b of barrasCobertura">
+              <span class="barra-etiqueta" [title]="b.etiqueta">{{ b.etiqueta }}</span>
+              <span class="barra-pista"><span class="barra-relleno" [style.width.%]="b.porcentaje"></span></span>
+              <span class="barra-valor">{{ b.cantidad }}</span>
+            </div>
+          </div>
+          <ng-template #sinCobertura><p class="vacio">Sin atenciones en el período.</p></ng-template>
+        </section>
+
+        <section class="panel">
+          <header class="panel-header"><h2>¿Qué días se piden más turnos?</h2><span class="panel-sub">Turnos dados por día de la semana</span></header>
+          <div class="barras" *ngIf="barrasDemanda.length">
+            <div class="barra-fila" *ngFor="let b of barrasDemanda">
+              <span class="barra-etiqueta">{{ b.etiqueta }}</span>
+              <span class="barra-pista"><span class="barra-relleno" [style.width.%]="b.porcentaje"></span></span>
+              <span class="barra-valor">{{ b.cantidad }}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Informe para imprimir (no se ve en pantalla) -->
+      <div id="informe-agenda" class="informe-oculto" aria-hidden="true">
+        <header class="if-encabezado">
+          <div><div class="if-marca">Vitalis · Consultorio médico</div><div class="if-titulo">Informe de agenda</div></div>
+          <div class="if-periodo">Período: {{ periodo(r.desde, r.hasta) }}<br />Comparado con: {{ periodo(r.anteriorDesde, r.anteriorHasta) }}<br />Emitido el {{ ahora | date:'dd/MM/yyyy HH:mm' }}</div>
+        </header>
+        <table class="if-tabla">
+          <tr class="if-cabecera"><td>Indicador</td><td class="d">Período</td><td class="d">Anterior</td></tr>
+          <tr><td>Atenciones</td><td class="d">{{ r.actual.atendidos }}</td><td class="d">{{ r.anterior.atendidos }}</td></tr>
+          <tr><td>Pacientes distintos</td><td class="d">{{ r.actual.pacientesAtendidos }}</td><td class="d">{{ r.anterior.pacientesAtendidos }}</td></tr>
+          <tr><td>Pacientes nuevos</td><td class="d">{{ r.actual.pacientesNuevos }}</td><td class="d">{{ r.anterior.pacientesNuevos }}</td></tr>
+          <tr><td>Turnos dados</td><td class="d">{{ r.actual.turnosDados }}</td><td class="d">{{ r.anterior.turnosDados }}</td></tr>
+          <tr><td>Horarios disponibles</td><td class="d">{{ r.actual.horariosDisponibles }}</td><td class="d">{{ r.anterior.horariosDisponibles }}</td></tr>
+          <tr class="if-fuerte"><td>Ocupación</td><td class="d">{{ r.actual.ocupacion !== null ? (r.actual.ocupacion | percent:'1.0-0') : '—' }}</td><td class="d">{{ r.anterior.ocupacion !== null ? (r.anterior.ocupacion | percent:'1.0-0') : '—' }}</td></tr>
+          <tr><td>No vinieron (ausentes)</td><td class="d">{{ r.actual.ausentes }}</td><td class="d">{{ r.anterior.ausentes }}</td></tr>
+          <tr><td>Sin cerrar (nadie marcó qué pasó)</td><td class="d">{{ r.actual.sinAtender }}</td><td class="d">{{ r.anterior.sinAtender }}</td></tr>
+          <tr><td>Cancelados</td><td class="d">{{ r.actual.cancelados }}</td><td class="d">{{ r.anterior.cancelados }}</td></tr>
+        </table>
+        <div class="if-subtitulo">Por profesional</div>
+        <table class="if-tabla">
+          <tr class="if-cabecera"><td>Profesional</td><td class="d">Dados</td><td class="d">Atendidos</td><td class="d">No vinieron</td><td class="d">Sin cerrar</td><td class="d">Cancelados</td><td class="d">Ocupación</td></tr>
+          <tr *ngFor="let p of r.porProfesional"><td>{{ p.profesional }} ({{ p.especialidad }})</td><td class="d">{{ p.turnosDados }}</td><td class="d">{{ p.atendidos }}</td><td class="d">{{ p.ausentes }}</td><td class="d">{{ p.sinAtender }}</td><td class="d">{{ p.cancelados }}</td><td class="d">{{ p.ocupacion !== null ? (p.ocupacion | percent:'1.0-0') : '—' }}</td></tr>
+        </table>
+        <footer class="if-criterio">
+          <strong>Criterio.</strong> Fechas en hora de la clínica. Turnos dados: los del período que no se cancelaron.
+          Horarios disponibles: la grilla de 30 minutos (08:00 a 19:30) de lunes a viernes, por profesional activo, sin los horarios bloqueados.
+          Ocupación: turnos dados ÷ horarios disponibles. No vinieron: turnos que recepción marcó como ausentes. Sin cerrar: turnos que ya pasaron y nadie marcó como atendidos, ausentes ni cancelados.
+          Pacientes nuevos: su primera atención en el consultorio cae en el período. El período anterior tiene la misma cantidad de días.
+          Informe de gestión generado por Vitalis.
+        </footer>
+      </div>
+    </ng-container>
+
+    <!-- Evolución de todo el historial -->
+    <ng-container *ngIf="estadisticas">
       <!-- Evolución mensual -->
       <section class="panel">
         <header class="panel-header">
           <h2>Turnos por mes</h2>
-          <span class="panel-sub" *ngIf="serieMensual.length">{{ serieMensual.length }} meses con actividad</span>
+          <span class="panel-sub">Todo el historial, sin filtro de período</span>
+          
         </header>
 
         <div class="grafico-linea" *ngIf="serieMensual.length; else sinSerie">
@@ -124,66 +246,18 @@
         <ng-template #sinSerie><p class="vacio">Todavía no hay turnos registrados.</p></ng-template>
       </section>
 
-      <div class="grilla-paneles">
-
-        <section class="panel">
-          <header class="panel-header"><h2>Turnos por especialidad</h2></header>
-          <div class="barras" *ngIf="barras(e.porEspecialidad).length; else sinEsp">
-            <div class="barra-fila" *ngFor="let b of barrasEspecialidad">
-              <span class="barra-etiqueta" [title]="b.etiqueta">{{ b.etiqueta }}</span>
-              <span class="barra-pista"><span class="barra-relleno" [style.width.%]="b.porcentaje"></span></span>
-              <span class="barra-valor">{{ b.cantidad }}</span>
-            </div>
-            <p class="nota" *ngIf="restantes(e.porEspecialidad) as r">
-              y {{ r }} especialidad{{ r === 1 ? '' : 'es' }} más, fuera del top 8
-            </p>
-          </div>
-          <ng-template #sinEsp><p class="vacio">Sin datos.</p></ng-template>
-        </section>
-
-        <section class="panel">
-          <header class="panel-header"><h2>Turnos por obra social</h2></header>
-          <div class="barras" *ngIf="barras(e.porObraSocial).length; else sinOs">
-            <div class="barra-fila" *ngFor="let b of barrasObraSocial">
-              <span class="barra-etiqueta" [title]="b.etiqueta">{{ b.etiqueta }}</span>
-              <span class="barra-pista"><span class="barra-relleno" [style.width.%]="b.porcentaje"></span></span>
-              <span class="barra-valor">{{ b.cantidad }}</span>
-            </div>
-            <p class="nota" *ngIf="restantes(e.porObraSocial) as r">
-              y {{ r }} obra{{ r === 1 ? '' : 's' }} social{{ r === 1 ? '' : 'es' }} más, fuera del top 8
-            </p>
-          </div>
-          <ng-template #sinOs><p class="vacio">Sin datos.</p></ng-template>
-        </section>
-
-        <section class="panel panel-ancho">
-          <header class="panel-header"><h2>Turnos por profesional</h2></header>
-          <div class="barras" *ngIf="barras(e.porProfesional).length; else sinProf">
-            <div class="barra-fila" *ngFor="let b of barrasProfesional">
-              <span class="barra-etiqueta" [title]="b.etiqueta">{{ b.etiqueta }}</span>
-              <span class="barra-pista"><span class="barra-relleno" [style.width.%]="b.porcentaje"></span></span>
-              <span class="barra-valor">{{ b.cantidad }}</span>
-            </div>
-            <p class="nota" *ngIf="restantes(e.porProfesional) as r">
-              y {{ r }} profesional{{ r === 1 ? '' : 'es' }} más, fuera del top 8
-            </p>
-          </div>
-          <ng-template #sinProf><p class="vacio">Sin datos.</p></ng-template>
-        </section>
-
-      </div>
     </ng-container>
 
     <!-- Consulta de detalle contra los endpoints de agenda -->
     <section class="panel">
       <header class="panel-header">
-        <h2>Consulta de detalle</h2>
-        <span class="panel-sub">Listado de turnos por profesional, paciente u obra social</span>
+        <h2>Buscar turnos</h2>
+        <span class="panel-sub">Lista los turnos de un profesional, un paciente o una obra social</span>
       </header>
 
       <div class="filtros">
         <label>
-          <span>Agrupar por</span>
+          <span>Buscar por</span>
           <select [(ngModel)]="dimension" (change)="cambiarDimension()">
             <option value="profesional">Profesional</option>
             <option value="paciente">Paciente</option>
@@ -279,61 +353,69 @@
 
     <ng-container *ngIf="!cargandoFinanciero && resumenFinanciero as rf">
 
-      <!-- Fichas KPI Financieras -->
-      <div class="kpis">
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-confirmado"></i> Total facturado</span>
-          <span class="kpi-valor">{{ rf.totalFacturado | currency:'ARS':'symbol':'1.0-0' }}</span>
-          <span class="kpi-sub">Monto total emitido</span>
-        </div>
+      <!-- Tres lecturas que no se mezclan (H-23) -->
+      <div class="lecturas">
+        <section class="lectura">
+          <h2>Devengado</h2>
+          <p class="lectura-sub">Lo facturado en el período y cuánto de eso se cobró (a hoy)</p>
+          <dl>
+            <div><dt>Facturado ({{ rf.cantidadFacturas }} facturas)</dt><dd>{{ rf.totalFacturado | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div><dt>Cobrado de lo facturado</dt><dd>{{ rf.cobradoDeLoFacturado | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div class="destacado" [class.alerta]="rf.saldoPendiente > 0"><dt>Pendiente de cobro</dt><dd>{{ rf.saldoPendiente | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+          </dl>
+          <p class="conciliacion">
+            <span>Conciliación:</span> {{ rf.cobradoDeLoFacturado | currency:'ARS':'symbol-narrow':'1.0-0' }} + {{ rf.saldoPendiente | currency:'ARS':'symbol-narrow':'1.0-0' }} = {{ rf.totalFacturado | currency:'ARS':'symbol-narrow':'1.0-0' }}
+            · cobrado el {{ rf.tasaCobranzaPorcentaje | number:'1.0-1' }} %
+          </p>
+        </section>
+        <section class="lectura">
+          <h2>Caja</h2>
+          <p class="lectura-sub">Todo lo que entró en el período, sea de facturas de este período o de antes</p>
+          <dl>
+            <div class="destacado"><dt>Ingresos ({{ rf.cantidadPagos }} cobros)</dt><dd>{{ rf.ingresosDeCaja | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div><dt>De facturas de este período</dt><dd>{{ rf.ingresosDeCaja - rf.ingresosDeFacturasAnteriores | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div><dt>De facturas de períodos anteriores</dt><dd>{{ rf.ingresosDeFacturasAnteriores | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+          </dl>
+        </section>
+        <section class="lectura">
+          <h2>Resultado</h2>
+          <p class="lectura-sub">Facturado menos honorarios de las liquidaciones de este período</p>
+          <dl>
+            <div><dt>Facturado</dt><dd>{{ rf.totalFacturado | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div><dt>Honorarios liquidados ({{ rf.cantidadLiquidaciones }})</dt><dd>− {{ rf.totalLiquidado | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+            <div class="destacado" [class.alerta]="rf.resultadoDelPeriodo < 0"><dt>Resultado del período</dt><dd>{{ rf.resultadoDelPeriodo | currency:'ARS':'symbol-narrow':'1.0-0' }}</dd></div>
+          </dl>
+        </section>
+      </div>
 
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-atendido"></i> Total cobrado</span>
-          <span class="kpi-valor">{{ rf.totalCobrado | currency:'ARS':'symbol':'1.0-0' }}</span>
-          <span class="kpi-sub">{{ rf.tasaCobranzaPorcentaje | number:'1.1-1' }}% efectividad de cobro</span>
-        </div>
-
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-pendiente"></i> Saldo pendiente</span>
-          <span class="kpi-valor">{{ rf.saldoPendiente | currency:'ARS':'symbol':'1.0-0' }}</span>
-          <span class="kpi-sub">Por cobrar en el período</span>
-        </div>
-
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-cancelado"></i> Total liquidado</span>
-          <span class="kpi-valor">{{ rf.totalLiquidado | currency:'ARS':'symbol':'1.0-0' }}</span>
-          <span class="kpi-sub">Honorarios a profesionales</span>
-        </div>
-
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-confirmado"></i> Margen bruto</span>
-          <span class="kpi-valor">{{ rf.margenBruto | currency:'ARS':'symbol':'1.0-0' }}</span>
-          <span class="kpi-sub">Facturado - liquidado</span>
-        </div>
-
-        <div class="kpi">
-          <span class="kpi-label"><i class="punto p-atendido"></i> Tasa de cobro</span>
-          <span class="kpi-valor">{{ rf.tasaCobranzaPorcentaje | number:'1.1-1' }}%</span>
-          <span class="kpi-sub">Cobrado / facturado</span>
-        </div>
+      <div class="aviso-sin-facturar" *ngIf="rf.atencionesSinFacturar > 0" role="status">
+        <strong>{{ rf.atencionesSinFacturar }} {{ rf.atencionesSinFacturar === 1 ? 'atención del período sin facturar' : 'atenciones del período sin facturar' }}.</strong>
+        No suman a lo facturado hasta que se emita su factura.
+        <a routerLink="/dashboard/facturacion">Ir a facturación</a>
       </div>
 
       <!-- Grilla de Desgloses Económicos -->
       <div class="grilla-paneles">
 
-        <!-- Panel 1: Facturación por Obra Social -->
-        <section class="panel">
+        <!-- Panel 1: Cuenta por obra social -->
+        <section class="panel panel-ancho">
           <header class="panel-header">
-            <h2>Facturación por obra social</h2>
-            <span class="panel-sub">Participación sobre el total facturado</span>
+            <h2>Cuenta por obra social</h2>
+            <span class="panel-sub">Lo facturado en el período a cada cobertura, lo cobrado de eso y lo que debe</span>
           </header>
-
-          <div class="barras" *ngIf="barrasObrasSociales(rf.topObrasSociales).length; else sinOsFin">
-            <div class="barra-fila" *ngFor="let b of barrasTopObrasSociales">
-              <span class="barra-etiqueta" [title]="b.etiqueta">{{ b.etiqueta }}</span>
-              <span class="barra-pista"><span class="barra-relleno" [style.width.%]="b.porcentaje"></span></span>
-              <span class="barra-valor">{{ b.monto | currency:'ARS':'symbol':'1.0-0' }}</span>
-            </div>
+          <div class="table-container" *ngIf="rf.porObraSocial.length; else sinOsFin">
+            <table class="data-table">
+              <thead><tr><th>Cobertura</th><th class="num">Facturas</th><th class="num">Facturado</th><th class="num">Cobrado</th><th class="num">Debe</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let o of rf.porObraSocial">
+                  <td><strong>{{ o.obraSocialNombre }}</strong></td>
+                  <td class="num">{{ o.cantidadFacturas }}</td>
+                  <td class="num">{{ o.facturado | currency:'ARS':'symbol-narrow':'1.0-0' }}</td>
+                  <td class="num">{{ o.cobrado | currency:'ARS':'symbol-narrow':'1.0-0' }}</td>
+                  <td class="num" [class.debe]="o.pendiente > 0">{{ o.pendiente | currency:'ARS':'symbol-narrow':'1.0-0' }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
           <ng-template #sinOsFin><p class="vacio">No hay facturación registrada en este período.</p></ng-template>
         </section>
@@ -391,6 +473,40 @@
           <ng-template #sinLiq><p class="vacio">No hay liquidaciones registradas en este período.</p></ng-template>
         </section>
 
+      </div>
+
+      <!-- Informe para imprimir (no se ve en pantalla) -->
+      <div id="informe-financiero" class="informe-oculto" aria-hidden="true">
+        <header class="if-encabezado">
+          <div><div class="if-marca">Vitalis · Consultorio médico</div><div class="if-titulo">Informe financiero</div></div>
+          <div class="if-periodo">Período: {{ rf.periodoDesde | date:'dd/MM/yyyy':'UTC' }} al {{ rf.periodoHasta | date:'dd/MM/yyyy':'UTC' }}<br />Emitido el {{ ahora | date:'dd/MM/yyyy HH:mm' }}</div>
+        </header>
+        <table class="if-tabla">
+          <tr class="if-grupo"><td colspan="2">Devengado: facturas emitidas en el período</td></tr>
+          <tr><td>Facturado ({{ rf.cantidadFacturas }} facturas)</td><td class="d">{{ rf.totalFacturado | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr><td>Cobrado de esas facturas (a la fecha de emisión del informe)</td><td class="d">{{ rf.cobradoDeLoFacturado | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr class="if-fuerte"><td>Pendiente de cobro</td><td class="d">{{ rf.saldoPendiente | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr class="if-grupo"><td colspan="2">Caja: cobros recibidos en el período</td></tr>
+          <tr><td>De facturas de este período</td><td class="d">{{ rf.ingresosDeCaja - rf.ingresosDeFacturasAnteriores | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr><td>De facturas de períodos anteriores</td><td class="d">{{ rf.ingresosDeFacturasAnteriores | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr class="if-fuerte"><td>Ingresos de caja ({{ rf.cantidadPagos }} cobros)</td><td class="d">{{ rf.ingresosDeCaja | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr class="if-grupo"><td colspan="2">Resultado del período</td></tr>
+          <tr><td>Facturado</td><td class="d">{{ rf.totalFacturado | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr><td>Honorarios de las liquidaciones del período ({{ rf.cantidadLiquidaciones }})</td><td class="d">− {{ rf.totalLiquidado | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+          <tr class="if-fuerte"><td>Resultado</td><td class="d">{{ rf.resultadoDelPeriodo | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+        </table>
+        <div class="if-subtitulo">Cuenta por obra social</div>
+        <table class="if-tabla">
+          <tr class="if-cabecera"><td>Cobertura</td><td class="d">Facturado</td><td class="d">Cobrado</td><td class="d">Debe</td></tr>
+          <tr *ngFor="let o of rf.porObraSocial"><td>{{ o.obraSocialNombre }} ({{ o.cantidadFacturas }})</td><td class="d">{{ o.facturado | currency:'ARS':'symbol-narrow':'1.2-2' }}</td><td class="d">{{ o.cobrado | currency:'ARS':'symbol-narrow':'1.2-2' }}</td><td class="d">{{ o.pendiente | currency:'ARS':'symbol-narrow':'1.2-2' }}</td></tr>
+        </table>
+        <p class="if-nota" *ngIf="rf.atencionesSinFacturar > 0">Hay {{ rf.atencionesSinFacturar }} atenciones del período sin facturar: no están incluidas en lo facturado.</p>
+        <footer class="if-criterio">
+          <strong>Criterio.</strong> El devengado toma las facturas emitidas en el período y los cobros aplicados a ellas, cualquiera sea su fecha.
+          La caja toma los cobros recibidos en el período, sean de facturas de este período o de anteriores; por eso caja y cobrado no coinciden.
+          Los honorarios son los de las liquidaciones cuyo período cae dentro del informado. Se cumple: facturado = cobrado de lo facturado + pendiente.
+          Informe de gestión generado por Vitalis; no reemplaza la documentación contable ni fiscal.
+        </footer>
       </div>
 
     </ng-container>

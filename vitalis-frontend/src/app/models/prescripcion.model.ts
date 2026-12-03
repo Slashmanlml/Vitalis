@@ -14,10 +14,13 @@ export interface PrescripcionDetalle {
   id: number;
   medicamentoId: number;
   medicamentoNombre: string;
+  medicamentoPresentacion?: string | null;
   dosis: string;
   frecuencia: string;
   duracion: string;
   indicaciones?: string;
+  /** Envases a dispensar (Ley 27.553). Las recetas anteriores al campo no lo tienen. */
+  cantidad?: number | null;
 }
 
 export interface CrearPrescripcion {
@@ -34,4 +37,5 @@ export interface CrearPrescripcionDetalle {
   frecuencia: string;
   duracion: string;
   indicaciones?: string;
+  cantidad?: number | null;
 }

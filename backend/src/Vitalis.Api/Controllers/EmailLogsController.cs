@@ -21,13 +21,11 @@ namespace Vitalis.Api.Controllers;
 [Authorize(Roles = Roles.Administrador + "," + Roles.Recepcionista + "," + Roles.Medico)]
 public class EmailLogsController : ControllerBase
 {
-    private readonly IEmailService _emailService;
     private readonly IHistorialCorreosService _historial;
     private readonly IUsuarioActual _usuarioActual;
 
-    public EmailLogsController(IEmailService emailService, IHistorialCorreosService historial, IUsuarioActual usuarioActual)
+    public EmailLogsController(IHistorialCorreosService historial, IUsuarioActual usuarioActual)
     {
-        _emailService = emailService;
         _historial = historial;
         _usuarioActual = usuarioActual;
     }
@@ -93,33 +91,7 @@ public class EmailLogsController : ControllerBase
         return null;
     }
 
-    /// <summary>Registra un correo de prueba sin enviarlo. Solo Administrador.</summary>
-    [HttpPost("simular")]
-    [Authorize(Roles = Roles.Administrador)]
-    public async Task<IActionResult> Simular([FromBody] SimularEmailDto dto)
-    {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ModelState);
-        }
-
-        var log = await _emailService.SimularEnvioAsync(
-            dto.Destinatario,
-            dto.TipoNotificacion,
-            dto.Asunto,
-            dto.Cuerpo
-        );
-
-        return Ok(log);
-    }
-
-    /// <summary>Borra un correo simulado (los del sistema no se borran). Solo Administrador.</summary>
-    [HttpDelete("{id}")]
-    [Authorize(Roles = Roles.Administrador)]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var result = await _emailService.EliminarLogAsync(id);
-        if (!result) return NotFound();
-        return NoContent();
-    }
+    // Sin altas ni bajas manuales: el historial de correos es un registro de lo que
+    // el sistema avisó. "Simular" y "Eliminar" eran de la etapa en que el correo
+    // era simulado (H-26) y permitían alterar la bitácora.
 }

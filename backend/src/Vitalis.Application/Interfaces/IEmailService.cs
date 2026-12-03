@@ -10,11 +10,4 @@ public interface IEmailService
     Task<bool> NotificarAsync(NotificacionRequest request);
 
     Task<IEnumerable<EmailLog>> GetEmailLogsAsync(string? origen = null, string? evento = null, string? estado = null);
-
-    /// <summary>Alta manual desde la pantalla. Fuerza Origen="Simulado".</summary>
-    Task<EmailLog> SimularEnvioAsync(string to, string tipoNotificacion,
-                                     string? asuntoPersonalizado = null,
-                                     string? cuerpoPersonalizado = null);
-
-    Task<bool> EliminarLogAsync(int id);
 }

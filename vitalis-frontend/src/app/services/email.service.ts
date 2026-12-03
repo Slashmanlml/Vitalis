@@ -23,13 +23,6 @@ export interface EmailLog {
   mensajeError?: string;
 }
 
-export interface SimularEmailDto {
-  destinatario: string;
-  tipoNotificacion: string;
-  asunto?: string;
-  cuerpo?: string;
-}
-
 @Injectable({ providedIn: 'root' })
 export class EmailService {
   private apiUrl = `${environment.apiUrl}/EmailLogs`;
@@ -54,11 +47,5 @@ export class EmailService {
     return this.http.get<EmailLog>(`${this.apiUrl}/${id}`);
   }
 
-  simularEnvio(dto: SimularEmailDto): Observable<EmailLog> {
-    return this.http.post<EmailLog>(`${this.apiUrl}/simular`, dto);
-  }
-
-  eliminar(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
-  }
+  // Sin simular ni eliminar: la bitácora de correos no se edita (H-26).
 }

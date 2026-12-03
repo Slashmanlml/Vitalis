@@ -28,6 +28,12 @@ public class AuditoriaDto
     /// un espacio vacío que parece un error.
     /// </summary>
     public bool ContenidoClinicoOculto { get; set; }
+
+    /// <summary>Paciente al que se refiere el registro, cuando se puede saber
+    /// (turnos, consultas, recetas, facturas, alergias, antecedentes, la ficha
+    /// y las lecturas de historia clínica). Responde "sobre quién" (H-29).</summary>
+    public int? PacienteId { get; set; }
+    public string? PacienteNombre { get; set; }
 }
 
 /// <summary>

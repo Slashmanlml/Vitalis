@@ -32,10 +32,6 @@ public class NoOpEmailService : IEmailService
     public Task<IEnumerable<EmailLog>> GetEmailLogsAsync(string? origen = null, string? evento = null, string? estado = null) =>
         Task.FromResult<IEnumerable<EmailLog>>(new List<EmailLog>());
 
-    public Task<EmailLog> SimularEnvioAsync(string to, string tipoNotificacion, string? asuntoPersonalizado = null, string? cuerpoPersonalizado = null) =>
-        Task.FromResult(new EmailLog { Destinatario = to, Asunto = asuntoPersonalizado ?? tipoNotificacion, Cuerpo = cuerpoPersonalizado ?? "", Origen = OrigenNotificacion.Simulado, Estado = EstadoNotificacion.Simulado });
-
-    public Task<bool> EliminarLogAsync(int id) => Task.FromResult(true);
 }
 
 public class TurnoServiceTests
@@ -495,14 +491,27 @@ public class TurnoServiceTests
         return fecha.ToUniversalTime();
     }
 
+    /// <summary>
+    /// Un turno de HOY en el estado pedido: la sala de espera solo opera sobre
+    /// los turnos del día (H-42).
+    /// </summary>
     private async Task<TurnoDto> TurnoEn(string estado)
     {
         var fecha = ProximoHorarioLaboralValido();
         var turno = await _service.CrearAsync(new CrearTurnoDto { PacienteId = 1, ProfesionalId = 1, ObraSocialId = 1, FechaHora = fecha });
         var enDb = await _context.Turnos.FindAsync(turno.Id);
         enDb!.Estado = estado;
+        enDb.FechaHora = DateTime.UtcNow.AddMinutes(-5);
         await _context.SaveChangesAsync();
-        return turno;
+        return (await _service.ObtenerPorIdAsync(turno.Id))!;
+    }
+
+    [Fact]
+    public async Task EditarAsync_MarcarEnSalaUnTurnoDeOtroDia_Rechaza()
+    {
+        var turno = await _service.CrearAsync(new CrearTurnoDto { PacienteId = 1, ProfesionalId = 1, ObraSocialId = 1, FechaHora = ProximoHorarioLaboralValido() });
+        var act = () => _service.EditarAsync(turno.Id, Edicion(turno, EstadosTurno.EnEspera));
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*otro día*");
     }
 
     private EditarTurnoDto Edicion(TurnoDto t, string? estado, DateTime? fecha = null) => new()
@@ -515,13 +524,33 @@ public class TurnoServiceTests
     [InlineData(EstadosTurno.Solicitado, EstadosTurno.Confirmado)]
     [InlineData(EstadosTurno.Confirmado, EstadosTurno.EnEspera)]
     [InlineData(EstadosTurno.EnEspera, EstadosTurno.EnAtencion)]
-    [InlineData(EstadosTurno.EnAtencion, EstadosTurno.Atendido)]
     [InlineData(EstadosTurno.EnAtencion, EstadosTurno.EnEspera)]
     public async Task EditarAsync_FlujoDeLaSalaDeEspera_Permite(string desde, string hacia)
     {
         var t = await TurnoEn(desde);
         var r = await _service.EditarAsync(t.Id, Edicion(t, hacia));
         r!.Estado.Should().Be(hacia);
+    }
+
+    // H-37: En Atencion -> Atendido ya no es un botón de la sala de espera.
+    // El turno queda atendido al registrar la consulta (ConsultaMedicaService).
+    [Fact]
+    public async Task EditarAsync_MarcarAtendidoSinConsulta_Rechaza()
+    {
+        var t = await TurnoEn(EstadosTurno.EnAtencion);
+        var act = () => _service.EditarAsync(t.Id, Edicion(t, EstadosTurno.Atendido));
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*registrar la consulta*");
+    }
+
+    [Fact]
+    public async Task EditarAsync_MarcarAtendidoConConsultaRegistrada_Permite()
+    {
+        var t = await TurnoEn(EstadosTurno.EnAtencion);
+        _context.ConsultasMedicas.Add(new ConsultaMedica { PacienteId = t.PacienteId, ProfesionalId = t.ProfesionalId, TurnoId = t.Id, Fecha = DateTime.UtcNow, MotivoConsulta = "Control" });
+        await _context.SaveChangesAsync();
+
+        var r = await _service.EditarAsync(t.Id, Edicion(t, EstadosTurno.Atendido));
+        r!.Estado.Should().Be(EstadosTurno.Atendido);
     }
 
     [Theory]
@@ -644,32 +673,19 @@ public class TurnoServiceTests
     }
 
     [Fact]
-    public async Task CrearAsync_Medico_IgnoraProfesionalIdDelCuerpo()
+    public async Task CrearAsync_Medico_No_Da_Turnos_La_Agenda_Es_De_Recepcion()
     {
-        // El medico 1 intenta agendar para el profesional 2 mandando otro id en
-        // el cuerpo. El turno debe quedar asignado al medico del token (1).
-        _context.Profesionales.Add(new Profesional
-        {
-            Id = 2,
-            Nombre = "Laura",
-            Apellido = "Martinez",
-            Matricula = "MP-1002",
-            EspecialidadId = 1,
-            Activo = true
-        });
-        await _context.SaveChangesAsync();
+        // 03/12: la agenda la maneja recepción. Antes el médico podía agendarse
+        // turnos (el servidor ignoraba el profesional del cuerpo y usaba el suyo).
         _usuarioActual.Rol = Roles.Medico;
         _usuarioActual.ProfesionalId = 1;
 
-        var turno = await _service.CrearAsync(new CrearTurnoDto
+        var act = () => _service.CrearAsync(new CrearTurnoDto
         {
-            PacienteId = 1,
-            ProfesionalId = 2,
-            ObraSocialId = 1,
-            FechaHora = ProximoHorarioLaboralValido()
+            PacienteId = 1, ProfesionalId = 1, ObraSocialId = 1, FechaHora = ProximoHorarioLaboralValido()
         });
 
-        turno.ProfesionalId.Should().Be(1);
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*recepción*");
     }
 
     [Fact]
@@ -687,5 +703,131 @@ public class TurnoServiceTests
         });
 
         await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    // ── Pantalla de la sala y sala de espera (H-47) ──────────────────────
+
+    [Fact]
+    public async Task PantallaSala_Solo_Hoy_En_Espera_O_En_Consulta_Y_Con_El_Nombre_Reducido()
+    {
+        var enEspera = await TurnoEn(EstadosTurno.EnEspera);
+        var atendido = await TurnoEn(EstadosTurno.Atendido);
+        var ayer = await TurnoEn(EstadosTurno.EnEspera);
+        (await _context.Turnos.FindAsync(ayer.Id))!.FechaHora = DateTime.UtcNow.AddDays(-1);
+        await _context.SaveChangesAsync();
+
+        var filas = (await _service.ObtenerParaPantallaSalaAsync()).ToList();
+
+        filas.Select(f => f.TurnoId).Should().BeEquivalentTo(new[] { enEspera.Id });
+        filas[0].Paciente.Should().Be("Juan P.");
+        filas.Should().NotContain(f => f.Paciente.Contains("Perez"), "el apellido completo no sale del servidor");
+        atendido.Id.Should().NotBe(enEspera.Id);
+    }
+
+    [Fact]
+    public async Task ObtenerDeHoy_No_Trae_La_Agenda_Entera()
+    {
+        var hoy = await TurnoEn(EstadosTurno.Confirmado);
+        var viejo = await TurnoEn(EstadosTurno.Atendido);
+        (await _context.Turnos.FindAsync(viejo.Id))!.FechaHora = DateTime.UtcNow.AddDays(-30);
+        await _context.SaveChangesAsync();
+
+        var deHoy = (await _service.ObtenerDeHoyAsync()).Select(t => t.Id).ToList();
+
+        deHoy.Should().Contain(hoy.Id).And.NotContain(viejo.Id);
+    }
+
+    [Theory]
+    [InlineData("Felipe", "Kowalski", "Felipe K.")]
+    [InlineData("María José", "Pérez Gil", "María G.")]
+    [InlineData("Ana", "", "Ana")]
+    [InlineData("", "Pérez", "Paciente")]
+    public void NombrePublico_Primer_Nombre_E_Inicial_Del_Apellido(string nombre, string apellido, string esperado)
+    {
+        LlamadoSalaDto.NombrePublico(nombre, apellido).Should().Be(esperado);
+    }
+
+    // ── Rol médico y estado Ausente (03/12) ─────────────────────────────
+
+    [Fact]
+    public async Task Medico_Puede_Llamar_A_Su_Paciente_De_La_Sala_Al_Consultorio()
+    {
+        var t = await TurnoEn(EstadosTurno.EnEspera);
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var r = await _service.EditarAsync(t.Id, Edicion(t, EstadosTurno.EnAtencion));
+
+        r!.Estado.Should().Be(EstadosTurno.EnAtencion);
+    }
+
+    [Theory]
+    [InlineData("Cancelado")]
+    [InlineData("Confirmado")]
+    public async Task Medico_No_Confirma_Ni_Cancela_Turnos(string estado)
+    {
+        var t = await TurnoEn(EstadosTurno.Solicitado);
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var act = () => _service.EditarAsync(t.Id, Edicion(t, estado));
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*recepción*");
+    }
+
+    [Fact]
+    public async Task Medico_No_Reprograma()
+    {
+        var t = await TurnoEn(EstadosTurno.Confirmado);
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var act = () => _service.EditarAsync(t.Id, Edicion(t, EstadosTurno.Confirmado, ProximoHorarioLaboralValido()));
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task Medico_No_Elimina_Turnos()
+    {
+        var t = await TurnoEn(EstadosTurno.Confirmado);
+        _usuarioActual.Rol = Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var act = () => _service.EliminarAsync(t.Id);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task Recepcion_Marca_Ausente_Un_Turno_Cuya_Hora_Ya_Paso()
+    {
+        var t = await TurnoEn(EstadosTurno.Confirmado); // hace 5 minutos
+
+        var r = await _service.EditarAsync(t.Id, Edicion(t, EstadosTurno.Ausente));
+
+        r!.Estado.Should().Be(EstadosTurno.Ausente);
+        EstadosTurno.EsFinal(EstadosTurno.Ausente).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task No_Se_Marca_Ausente_Antes_De_La_Hora_Del_Turno()
+    {
+        var turno = await _service.CrearAsync(new CrearTurnoDto { PacienteId = 1, ProfesionalId = 1, ObraSocialId = 1, FechaHora = ProximoHorarioLaboralValido() });
+
+        var act = () => _service.EditarAsync(turno.Id, Edicion(turno, EstadosTurno.Ausente));
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*hora*");
+    }
+
+    [Fact]
+    public async Task Un_Ausente_Ya_No_Cambia_De_Estado()
+    {
+        var t = await TurnoEn(EstadosTurno.Confirmado);
+        var ausente = await _service.EditarAsync(t.Id, Edicion(t, EstadosTurno.Ausente));
+
+        var act = () => _service.EditarAsync(t.Id, Edicion(ausente!, EstadosTurno.EnEspera));
+
+        await act.Should().ThrowAsync<Exception>();
     }
 }

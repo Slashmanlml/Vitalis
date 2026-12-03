@@ -4,6 +4,11 @@ import { Injectable } from '@angular/core';
   providedIn: 'root'
 })
 export class CsvExportService {
+  /**
+   * Punto y coma: es el separador de listas de Excel con configuración regional
+   * de Argentina, así cada dato cae en su columna sin ninguna directiva extra.
+   */
+  static readonly SEPARADOR = ';';
 
   constructor() { }
 
@@ -23,7 +28,7 @@ export class CsvExportService {
     const cols = columns || (Object.keys(data[0]) as (keyof T)[]);
     
     // Create CSV header
-    const header = cols.map(col => this.escapeCSV(String(col))).join(',');
+    const header = cols.map(col => this.escapeCSV(String(col))).join(CsvExportService.SEPARADOR);
     
     // Create CSV rows
     const rows = data.map(item =>
@@ -33,7 +38,7 @@ export class CsvExportService {
         // turnos se exportaba como celda vacía en lugar de 0, y en un reporte
         // eso significa otra cosa (no hay dato vs. el dato es cero).
         return this.escapeCSV(value === null || value === undefined ? '' : String(value));
-      }).join(',')
+      }).join(CsvExportService.SEPARADOR)
     );
     
     // Combine header and rows
@@ -62,14 +67,14 @@ export class CsvExportService {
     const cols = Object.keys(formattedData[0]);
     
     // Create CSV header
-    const header = cols.map(col => this.escapeCSV(col)).join(',');
+    const header = cols.map(col => this.escapeCSV(col)).join(CsvExportService.SEPARADOR);
     
     // Create CSV rows
     const rows = formattedData.map(item =>
       cols.map(col => {
         const valor = item[col];
         return this.escapeCSV(valor === null || valor === undefined ? '' : String(valor));
-      }).join(',')
+      }).join(CsvExportService.SEPARADOR)
     );
     
     // Combine header and rows
@@ -84,7 +89,9 @@ export class CsvExportService {
    */
   private escapeCSV(value: string): string {
     if (!value) return '""';
-    if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+    // Decimales con coma, como los lee Excel en español: "1234.5" se tomaba como texto.
+    if (/^-?\d+\.\d+$/.test(value)) value = value.replace('.', ',');
+    if (value.includes(CsvExportService.SEPARADOR) || value.includes(',') || value.includes('"') || value.includes('\n')) {
       return `"${value.replace(/"/g, '""')}"`;
     }
     return value;
@@ -101,7 +108,11 @@ export class CsvExportService {
     // 2. La línea "sep=,": Excel usa el separador de listas de la configuración
     //    regional, que en Argentina es el punto y coma. Sin esta línea, todas
     //    las columnas caen dentro de la primera celda.
-    const contenido = '\uFEFF' + 'sep=,\n' + csv;
+    //
+    // H-24 (02/12/2026): las dos cosas juntas no funcionan. Excel IGNORA el BOM
+    // cuando la primera línea es "sep=", y volvía a mostrar "LiquidaciÃ³n". Se
+    // deja el BOM y se usa punto y coma como separador (el de Excel en Argentina).
+    const contenido = '\uFEFF' + csv;
     const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);

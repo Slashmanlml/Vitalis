@@ -311,8 +311,8 @@
 
 .estado-confirmado { background: var(--color-primary-bg); color: var(--color-primary); }
 .estado-atendido { background: var(--success-bg); color: var(--color-success); }
-.estado-cancelado { background: var(--danger-bg); color: var(--color-danger); }
-.estado-solicitado { background: var(--warning-bg); color: var(--color-warning); }
+.estado-cancelado, .estado-ausente { background: var(--danger-bg); color: var(--color-danger); }
+.estado-solicitado, .estado-en-espera, .estado-en-atencion, .estado-en-atención { background: var(--warning-bg); color: var(--color-warning); }
 
 .datos {
   position: sticky;

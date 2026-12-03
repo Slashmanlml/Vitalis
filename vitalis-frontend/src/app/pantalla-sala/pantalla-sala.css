@@ -1,0 +1,150 @@
+/* Pantalla para la tele de la sala de espera: siempre en tinta (fondo oscuro),
+   se ve igual con el tema claro u oscuro del sistema. Todo con tokens. */
+:host {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-family: var(--font-primary);
+  overflow: hidden;
+}
+
+.pantalla {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 3vh 4vw;
+  gap: 3vh;
+}
+
+.pantalla-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--ink-line);
+  padding-bottom: 2vh;
+}
+
+.marca { display: flex; flex-direction: column; gap: .4vh; }
+.marca-nombre { font-family: var(--font-display); font-size: 4.2vh; font-weight: 500; }
+.marca-sub { font-size: 2vh; letter-spacing: .25em; text-transform: uppercase; color: var(--color-primary-light); font-weight: 600; }
+
+.reloj { display: flex; flex-direction: column; align-items: flex-end; gap: .4vh; }
+.reloj-hora { font-size: 6vh; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.reloj-fecha { font-size: 2.2vh; color: var(--on-ink-muted); }
+
+.pantalla-cuerpo {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 3vw;
+  min-height: 0;
+}
+
+.llamado {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.5vh;
+  padding: 5vh 4vw;
+  border-radius: 2.4vh;
+  background: var(--ink-raised);
+  border: 2px solid var(--ink-line);
+  transition: background-color .6s ease, border-color .6s ease;
+}
+
+.pantalla-destacada .llamado {
+  background: var(--color-primary-dark);
+  border-color: var(--color-primary-light);
+  animation: latido 1.2s ease-in-out 3;
+}
+
+@keyframes latido {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+
+.llamado-etiqueta {
+  margin: 0;
+  font-size: 2.6vh;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--color-primary-light);
+}
+
+.llamado-paciente {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13vh;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -.02em;
+}
+
+.llamado-vacio { color: var(--on-ink-muted); }
+
+.llamado-destino { margin: 0; font-size: 4vh; color: var(--on-ink); }
+.llamado-destino strong { font-weight: 600; }
+
+.columnas { display: flex; flex-direction: column; gap: 3vh; min-height: 0; }
+
+.bloque {
+  background: var(--ink-raised);
+  border-radius: 2vh;
+  padding: 3vh 2vw;
+  border: 1px solid var(--ink-line);
+}
+
+.bloque-titulo {
+  margin: 0 0 2vh;
+  font-size: 2.2vh;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--on-ink-muted);
+  font-weight: 600;
+}
+
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.6vh; }
+.lista li { display: grid; grid-template-columns: auto 1fr; column-gap: 1.2vw; align-items: baseline; }
+.lista-hora { font-size: 2.4vh; color: var(--on-ink-muted); font-variant-numeric: tabular-nums; grid-row: span 2; }
+.lista-nombre { font-size: 3.4vh; font-weight: 600; }
+.lista-detalle { font-size: 2vh; color: var(--on-ink-muted); grid-column: 2; }
+.lista-vacia { margin: 0; font-size: 2.4vh; color: var(--on-ink-muted); }
+
+.pantalla-pie {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.8vh;
+  color: var(--on-ink-muted);
+}
+
+.volver { color: var(--on-ink-muted); }
+.volver:hover { color: var(--on-ink); }
+
+.activar {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vh;
+  border: none;
+  cursor: pointer;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-family: var(--font-primary);
+}
+.activar-titulo { font-family: var(--font-display); font-size: 6vh; }
+.activar-sub { font-size: 2.4vh; color: var(--on-ink-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pantalla-destacada .llamado { animation: none; }
+}
+
+@media (max-width: 900px) {
+  .pantalla-cuerpo { grid-template-columns: 1fr; }
+  .llamado-paciente { font-size: 9vh; }
+}

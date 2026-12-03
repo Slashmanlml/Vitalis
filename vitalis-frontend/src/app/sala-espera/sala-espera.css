@@ -68,6 +68,20 @@
 }
 
 /* Reloj Digital */
+.header-acciones {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.header-acciones .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .reloj-card {
   display: flex;
   flex-direction: column;
@@ -232,7 +246,7 @@
 }
 
 .filter-tab.active .tab-count {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--color-primary-hover);
   color: white;
 }
 
@@ -797,3 +811,16 @@
     padding: 6px 10px;
   }
 }
+
+/* Recepción ve que el paciente está con la médica; el cierre lo hace ella al registrar la atención. */
+.en-consulta {
+  display: inline-flex; align-items: center; padding: 0.45rem 0.85rem; border-radius: var(--radius-sm);
+  background: var(--info-bg); color: var(--color-info); font-size: 0.85rem; font-weight: 600;
+}
+.espera-texto { margin: 8px 0 0; font-size: 0.84rem; color: var(--text-secondary); }
+
+/* Ausente (03/12) */
+.card-estado-ausente { border-top-color: var(--text-muted); opacity: 0.8; }
+.status-badge-ausente { background: var(--bg-secondary); color: var(--text-muted); }
+.btn-flow-absent { background: transparent; color: var(--text-muted); border: 1px solid var(--border-color); }
+.btn-flow-absent:hover { color: var(--text-main); border-color: var(--text-muted); }

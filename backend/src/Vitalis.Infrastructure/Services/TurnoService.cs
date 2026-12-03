@@ -27,9 +27,46 @@ public class TurnoService : ITurnoService
         _reloj = reloj;
     }
 
-    public async Task<IEnumerable<TurnoDto>> ObtenerTodosAsync()
+    public Task<IEnumerable<TurnoDto>> ObtenerTodosAsync() => ObtenerAsync(null, null);
+
+    public Task<IEnumerable<TurnoDto>> ObtenerDeHoyAsync()
+    {
+        var (desde, hasta) = HoyEnUtc();
+        return ObtenerAsync(desde, hasta);
+    }
+
+    /// <summary>Inicio y fin de hoy en la clínica, en UTC.</summary>
+    private (DateTime Desde, DateTime Hasta) HoyEnUtc()
+    {
+        var hoy = _reloj.AHoraDeLaClinica(DateTime.UtcNow).Date;
+        return (DateTime.SpecifyKind(_reloj.DesdeHoraDeLaClinica(hoy), DateTimeKind.Utc),
+                DateTime.SpecifyKind(_reloj.DesdeHoraDeLaClinica(hoy.AddDays(1)), DateTimeKind.Utc));
+    }
+
+    public async Task<IEnumerable<LlamadoSalaDto>> ObtenerParaPantallaSalaAsync()
+    {
+        var (desde, hasta) = HoyEnUtc();
+        var filas = await _context.Turnos.AsNoTracking()
+            .Where(t => t.FechaHora >= desde && t.FechaHora < hasta
+                        && (t.Estado == EstadosTurno.EnEspera || t.Estado == EstadosTurno.EnAtencion))
+            .OrderBy(t => t.FechaHora)
+            .Select(t => new { t.Id, t.Paciente!.Nombre, t.Paciente!.Apellido, Profesional = t.Profesional!.Nombre + " " + t.Profesional!.Apellido, t.FechaHora, t.Estado })
+            .ToListAsync();
+        return filas.Select(f => new LlamadoSalaDto
+        {
+            TurnoId = f.Id,
+            Paciente = LlamadoSalaDto.NombrePublico(f.Nombre, f.Apellido),
+            Profesional = f.Profesional,
+            FechaHora = f.FechaHora,
+            Estado = f.Estado
+        }).ToList();
+    }
+
+    private async Task<IEnumerable<TurnoDto>> ObtenerAsync(DateTime? desde, DateTime? hasta)
     {
         var consulta = _context.Turnos.AsQueryable();
+        if (desde is DateTime d) consulta = consulta.Where(t => t.FechaHora >= d);
+        if (hasta is DateTime h) consulta = consulta.Where(t => t.FechaHora < h);
 
         // El filtrado por rol se hacia en el navegador: el backend enviaba la
         // agenda COMPLETA de la clinica y el frontend escondia lo ajeno con un
@@ -169,49 +206,58 @@ public class TurnoService : ITurnoService
         var horaClinica = _reloj.AHoraDeLaClinica(fechaHora);
 
         // 1. Días laborales (Lunes a Viernes)
-        var dayOfWeek = horaClinica.DayOfWeek;
-        if (dayOfWeek == DayOfWeek.Saturday || dayOfWeek == DayOfWeek.Sunday)
+        if (!AgendaClinica.EsDiaDeAtencion(horaClinica))
         {
             throw new ValidationException("No se pueden agendar turnos los fines de semana.");
         }
 
-        // 2. Horario laboral (8:00 AM a 8:00 PM)
-        var time = horaClinica.TimeOfDay;
-        if (time < new TimeSpan(8, 0, 0) || time > new TimeSpan(20, 0, 0))
+        // 2. Horario de atención: el último turno empieza 19:30 y termina al cierre.
+        //    Antes la API aceptaba las 20:00 y la pantalla no: un turno así no se
+        //    podía editar nunca porque el botón de guardar quedaba deshabilitado.
+        var hora = horaClinica.TimeOfDay;
+        if (!AgendaClinica.EstaEnHorario(hora))
         {
-            throw new ValidationException("Los turnos deben agendarse dentro del horario de atención (8:00 AM a 8:00 PM).");
+            throw new ValidationException("Los turnos se dan de 8:00 a 19:30 (el último termina a las 20:00, el cierre).");
         }
 
-        // Rangos de superposición de 30 minutos
-        var inicioRango = fechaHora.AddMinutes(-29);
-        var finRango = fechaHora.AddMinutes(29);
+        // 3. Grilla de 30 minutos: un turno a las 09:15 choca con el de las 09:00
+        //    y con el de las 09:30, y la agenda pierde un lugar.
+        if (!AgendaClinica.EsHorarioDeGrilla(hora))
+        {
+            throw new ValidationException("Los turnos se dan cada 30 minutos: en punto o y media (por ejemplo 9:00 o 9:30).");
+        }
 
-        // 3. Superposición del Médico
+        // Dos turnos chocan si empiezan a menos de un turno de distancia
+        // (AgendaClinica.SeSuperponen, escrito como rango para que lo traduzca la base).
+        var inicioRango = fechaHora - AgendaClinica.Duracion;
+        var finRango = fechaHora + AgendaClinica.Duracion;
+
+        // 4. Superposición del Médico
         var existeSuperposicionMedico = await _context.Turnos
-            .AnyAsync(t => t.ProfesionalId == profesionalId 
-                           && t.FechaHora >= inicioRango 
-                           && t.FechaHora <= finRango 
-                           && t.Estado != "Cancelado"
+            .AnyAsync(t => t.ProfesionalId == profesionalId
+                           && t.FechaHora > inicioRango
+                           && t.FechaHora < finRango
+                           && t.Estado != EstadosTurno.Cancelado
                            && t.Id != idExcluido);
         if (existeSuperposicionMedico)
         {
             throw new ConflictException("El médico ya tiene asignado un turno en ese rango horario (se requiere un intervalo de 30 minutos).");
         }
 
-        // 4. Superposición del Paciente
+        // 5. Superposición del Paciente
         var existeSuperposicionPaciente = await _context.Turnos
-            .AnyAsync(t => t.PacienteId == pacienteId 
-                           && t.FechaHora >= inicioRango 
-                           && t.FechaHora <= finRango 
-                           && t.Estado != "Cancelado"
+            .AnyAsync(t => t.PacienteId == pacienteId
+                           && t.FechaHora > inicioRango
+                           && t.FechaHora < finRango
+                           && t.Estado != EstadosTurno.Cancelado
                            && t.Id != idExcluido);
         if (existeSuperposicionPaciente)
         {
             throw new ConflictException("El paciente ya tiene otro turno programado en ese rango horario.");
         }
 
-        // 5. Coincidencia con Agenda Bloqueada
-        var turnoFin = fechaHora.AddMinutes(30);
+        // 6. Coincidencia con Agenda Bloqueada
+        var turnoFin = fechaHora + AgendaClinica.Duracion;
         var estaBloqueado = await _context.BloqueosAgenda
             .AnyAsync(b => b.ProfesionalId == profesionalId
                            && b.FechaHoraInicio < turnoFin
@@ -222,8 +268,145 @@ public class TurnoService : ITurnoService
         }
     }
 
+    /// <summary>
+    /// La obra social de un turno es la del paciente o "Particular". Antes se
+    /// elegía de la lista completa, sin relación con el paciente: se podía dar un
+    /// turno "por OSDE" a un afiliado de PAMI, y el error recién aparecía al
+    /// facturarle a la obra social equivocada.
+    /// </summary>
+    private async Task ValidarCoberturaAsync(int pacienteId, int obraSocialId)
+    {
+        var paciente = await _context.Pacientes.AsNoTracking()
+            .Where(p => p.Id == pacienteId)
+            .Select(p => new { p.ObraSocialId })
+            .FirstOrDefaultAsync()
+            ?? throw new ValidationException("El paciente indicado no existe.");
+
+        if (paciente.ObraSocialId == obraSocialId)
+        {
+            return;
+        }
+
+        var esParticular = await _context.ObrasSociales
+            .AnyAsync(o => o.Id == obraSocialId && o.Codigo == AgendaClinica.CodigoParticular);
+        if (esParticular)
+        {
+            return;
+        }
+
+        throw new ValidationException(paciente.ObraSocialId is null
+            ? "El paciente no tiene cobertura cargada: el turno va como Particular."
+            : "La obra social del turno tiene que ser la del paciente o Particular.");
+    }
+
+    /// <summary>
+    /// Los horarios de un día de la agenda de un profesional y el estado de cada
+    /// uno, con las mismas reglas que <see cref="ValidarLógicaComplejaTurnoAsync"/>.
+    /// La pantalla de turnos los muestra como botones: lo que no está libre ni
+    /// se ofrece.
+    /// </summary>
+    public async Task<DisponibilidadDiaDto> ObtenerDisponibilidadAsync(
+        int profesionalId, DateOnly fecha, int? pacienteId = null, int? excluirTurnoId = null)
+    {
+        // Un médico consulta su propia agenda, mande el id que mande.
+        profesionalId = await ResolverProfesionalParaAgendarAsync(profesionalId);
+
+        if (!await _context.Profesionales.AnyAsync(p => p.Id == profesionalId))
+        {
+            throw new NotFoundException("El profesional indicado no existe.");
+        }
+
+        var resultado = new DisponibilidadDiaDto
+        {
+            Fecha = fecha.ToString("yyyy-MM-dd"),
+            ProfesionalId = profesionalId
+        };
+
+        var inicioDelDia = fecha.ToDateTime(TimeOnly.MinValue);
+        if (!AgendaClinica.EsDiaDeAtencion(inicioDelDia))
+        {
+            resultado.DiaDeAtencion = false;
+            resultado.Motivo = "Los sábados y domingos no hay atención.";
+            return resultado;
+        }
+        resultado.DiaDeAtencion = true;
+
+        var horarios = AgendaClinica.HorariosDelDia()
+            .Select(h => (Hora: h, Utc: _reloj.DesdeHoraDeLaClinica(inicioDelDia + h)))
+            .ToList();
+
+        var desde = horarios[0].Utc - AgendaClinica.Duracion;
+        var hasta = horarios[^1].Utc + AgendaClinica.Duracion;
+
+        var turnosDelMedico = await _context.Turnos.AsNoTracking()
+            .Where(t => t.ProfesionalId == profesionalId
+                        && t.FechaHora > desde && t.FechaHora < hasta
+                        && t.Estado != EstadosTurno.Cancelado
+                        && t.Id != excluirTurnoId)
+            .Select(t => t.FechaHora)
+            .ToListAsync();
+
+        var turnosDelPaciente = pacienteId is null
+            ? new List<DateTime>()
+            : await _context.Turnos.AsNoTracking()
+                .Where(t => t.PacienteId == pacienteId
+                            && t.FechaHora > desde && t.FechaHora < hasta
+                            && t.Estado != EstadosTurno.Cancelado
+                            && t.Id != excluirTurnoId)
+                .Select(t => t.FechaHora)
+                .ToListAsync();
+
+        var bloqueos = await _context.BloqueosAgenda.AsNoTracking()
+            .Where(b => b.ProfesionalId == profesionalId
+                        && b.FechaHoraInicio < hasta && b.FechaHoraFin > desde)
+            .Select(b => new { b.FechaHoraInicio, b.FechaHoraFin })
+            .ToListAsync();
+
+        var ahora = DateTime.UtcNow;
+        foreach (var (hora, utc) in horarios)
+        {
+            var fin = utc + AgendaClinica.Duracion;
+            string estado;
+            if (utc < ahora)
+                estado = EstadosHorario.Pasado;
+            else if (bloqueos.Any(b => b.FechaHoraInicio < fin && b.FechaHoraFin > utc))
+                estado = EstadosHorario.Bloqueado;
+            else if (turnosDelMedico.Any(t => AgendaClinica.SeSuperponen(t, utc)))
+                estado = EstadosHorario.Ocupado;
+            else if (turnosDelPaciente.Any(t => AgendaClinica.SeSuperponen(t, utc)))
+                estado = EstadosHorario.PacienteOcupado;
+            else
+                estado = EstadosHorario.Libre;
+
+            resultado.Horarios.Add(new HorarioAgendaDto
+            {
+                FechaHora = utc,
+                Hora = hora.ToString(@"hh\:mm"),
+                Estado = estado
+            });
+        }
+
+        return resultado;
+    }
+
+    /// <summary>
+    /// La agenda (dar, reprogramar, confirmar, cancelar o marcar ausente) es tarea
+    /// de recepción. El médico solo mueve a SUS pacientes entre la sala y el
+    /// consultorio; la atención la cierra al registrar la consulta (03/12).
+    /// </summary>
+    private const string AgendaEsDeRecepcion =
+        "La agenda la maneja recepción: el médico solo llama al paciente desde la sala y registra la atención.";
+
     public async Task<TurnoDto> CrearAsync(CrearTurnoDto dto)
     {
+        if (_usuarioActual.EsMedico)
+        {
+            // Sin ficha profesional, el mensaje de siempre; con ficha, la regla del rol.
+            if (await _usuarioActual.ObtenerProfesionalIdAsync() is null)
+                throw new ForbiddenException("Su usuario no esta vinculado a una ficha profesional, por lo que no puede agendar turnos.");
+            throw new ForbiddenException(AgendaEsDeRecepcion);
+        }
+
         // Se normaliza a Utc antes de usarla en cualquier lado: tanto la validación
         // (que consulta la base) como la entidad necesitan Kind=Utc, porque Npgsql
         // rechaza DateTimeKind.Unspecified tanto en parámetros de consulta como al guardar.
@@ -235,6 +418,7 @@ public class TurnoService : ITurnoService
         dto.ProfesionalId = await ResolverProfesionalParaAgendarAsync(dto.ProfesionalId);
 
         await ValidarLógicaComplejaTurnoAsync(dto.PacienteId, dto.ProfesionalId, fechaHoraUtc);
+        await ValidarCoberturaAsync(dto.PacienteId, dto.ObraSocialId);
 
         var turno = new Turno
         {
@@ -289,10 +473,78 @@ public class TurnoService : ITurnoService
 
         ValidarCambioDeEstado(turno, dto, fechaHoraUtc);
 
-        // Validar lógica si cambió fecha, médico o paciente
-        if (turno.FechaHora != fechaHoraUtc || turno.ProfesionalId != dto.ProfesionalId || turno.PacienteId != dto.PacienteId)
+        // Editar un turno es reprogramarlo, confirmarlo o moverlo por la sala de
+        // espera. Cambiarle el paciente o el médico es, en realidad, dar otro turno:
+        // se cancela este y se reserva uno nuevo, y cada paciente recibe su aviso.
+        // H-37: un turno pasa a Atendido cuando se registra su atención (la
+        // consulta), nunca con un botón suelto. Antes la sala de espera lo
+        // marcaba Atendido sin consulta y la historia clínica quedaba sin el
+        // registro de esa actuación (Ley 26.529, art. 12: toda actuación).
+        var nuevoEstadoPedido = string.IsNullOrWhiteSpace(dto.Estado) ? turno.Estado : dto.Estado.Trim();
+
+        if (_usuarioActual.EsMedico)
         {
+            var soloSala = nuevoEstadoPedido is EstadosTurno.EnEspera or EstadosTurno.EnAtencion
+                           && turno.Estado is EstadosTurno.EnEspera or EstadosTurno.EnAtencion;
+            var sinOtrosCambios = (DateTime.SpecifyKind(dto.FechaHora, DateTimeKind.Utc) - turno.FechaHora).Duration() < TimeSpan.FromMinutes(1)
+                                  && dto.ObraSocialId == turno.ObraSocialId && dto.PacienteId == turno.PacienteId;
+            if (!(soloSala || nuevoEstadoPedido == turno.Estado) || !sinOtrosCambios)
+                throw new ForbiddenException(AgendaEsDeRecepcion);
+            // Lo que el médico no maneja queda como estaba, mande lo que mande el pedido.
+            dto.FechaHora = turno.FechaHora;
+            dto.Confirmado = turno.Confirmado;
+        }
+
+        // Ausente: solo cuando la hora del turno ya pasó (no se puede faltar a futuro).
+        if (nuevoEstadoPedido == EstadosTurno.Ausente && turno.Estado != EstadosTurno.Ausente && turno.FechaHora > DateTime.UtcNow)
+        {
+            throw new ConflictException("Todavía no es la hora del turno: un paciente se marca ausente cuando la hora ya pasó.");
+        }
+        if (nuevoEstadoPedido == EstadosTurno.Atendido && turno.Estado != EstadosTurno.Atendido
+            && !await _context.ConsultasMedicas.AnyAsync(c => c.TurnoId == turno.Id))
+        {
+            throw new ConflictException("Un turno queda atendido al registrar la consulta: finalizá la atención desde la pantalla de atención.");
+        }
+
+        // H-42: un paciente llega a la sala el día de su turno. Antes la sala de
+        // espera dejaba marcar "en sala" un turno de otro día, y a partir de ahí
+        // registrar su atención y facturarla antes de que ocurriera.
+        if (nuevoEstadoPedido is EstadosTurno.EnEspera or EstadosTurno.EnAtencion && nuevoEstadoPedido != turno.Estado)
+        {
+            var diaDelTurno = _reloj.AHoraDeLaClinica(turno.FechaHora).Date;
+            var hoy = _reloj.AHoraDeLaClinica(DateTime.UtcNow).Date;
+            if (diaDelTurno != hoy)
+            {
+                throw new ConflictException(diaDelTurno > hoy
+                    ? "El turno es de otro día: el paciente se marca en sala el día de su turno."
+                    : "El turno es de un día anterior: ya no se puede pasar a la sala de espera.");
+            }
+        }
+
+        if (dto.PacienteId != turno.PacienteId)
+        {
+            throw new ValidationException("El paciente de un turno no se cambia: cancelalo y dale un turno nuevo al otro paciente.");
+        }
+        if (dto.ProfesionalId != turno.ProfesionalId)
+        {
+            throw new ValidationException("El médico de un turno no se cambia: cancelalo y dale un turno nuevo con el otro médico.");
+        }
+
+        if (turno.FechaHora != fechaHoraUtc)
+        {
+            // Un paciente que ya llegó a la sala o está en el consultorio no se
+            // reprograma: primero se vuelve atrás en la sala de espera o se cancela.
+            if (turno.Estado is not (EstadosTurno.Solicitado or EstadosTurno.Confirmado))
+            {
+                throw new ConflictException($"Un turno \"{turno.Estado}\" ya no se reprograma: solo los pendientes o confirmados.");
+            }
+
             await ValidarLógicaComplejaTurnoAsync(dto.PacienteId, dto.ProfesionalId, fechaHoraUtc, id);
+        }
+
+        if (dto.ObraSocialId != turno.ObraSocialId)
+        {
+            await ValidarCoberturaAsync(dto.PacienteId, dto.ObraSocialId);
         }
 
         var fechaAnterior = turno.FechaHora;
@@ -373,6 +625,7 @@ public class TurnoService : ITurnoService
     {
         var turno = await _context.Turnos.FindAsync(id);
         if (turno == null) return false;
+        if (_usuarioActual.EsMedico) throw new ForbiddenException(AgendaEsDeRecepcion);
 
         await VerificarQuePuedeOperarSobreAsync(turno.ProfesionalId);
 

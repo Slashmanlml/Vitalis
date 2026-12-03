@@ -28,6 +28,18 @@ public class CrearConsultaDto
     public string? Indicaciones { get; set; }
     public string? Observaciones { get; set; }
     public string? EstudioAdjuntoUrl { get; set; }
+
+    /// <summary>
+    /// Receta emitida en la misma atención (opcional). Se guarda junto con la
+    /// consulta y el cierre del turno, en una sola transacción.
+    /// </summary>
+    public RecetaDeLaAtencionDto? Receta { get; set; }
+}
+
+public class RecetaDeLaAtencionDto
+{
+    public string? Observaciones { get; set; }
+    public List<Vitalis.Application.DTOs.Prescripciones.CrearPrescripcionDetalleDto> Detalles { get; set; } = new();
 }
 
 public class EditarConsultaDto

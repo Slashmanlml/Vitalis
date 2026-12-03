@@ -53,7 +53,20 @@ public class FacturaServiceTests
             Activa = true
         });
 
+        _context.ObrasSociales.Add(new ObraSocial { Id = 1, Nombre = "Particular", Codigo = "PART", Activa = true });
+        _context.Especialidades.Add(new Especialidad { Id = 1, Nombre = "Clínica Médica" });
+        _context.Profesionales.Add(new Profesional { Id = 1, Nombre = "Laura", Apellido = "Martínez", Matricula = "MP-1002", EspecialidadId = 1, Activo = true });
+
         _context.SaveChanges();
+    }
+
+    /// <summary>Toda factura nace de una atención (H-41): cada prueba usa su propio turno atendido.</summary>
+    private int NuevoTurnoAtendido()
+    {
+        var t = new Turno { PacienteId = 1, ProfesionalId = 1, ObraSocialId = 1, FechaHora = DateTime.UtcNow.AddHours(-2), Estado = "Atendido", Confirmado = true };
+        _context.Turnos.Add(t);
+        _context.SaveChanges();
+        return t.Id;
     }
 
     [Fact]
@@ -61,6 +74,7 @@ public class FacturaServiceTests
     {
         var dto = new CrearFacturaDto
         {
+            TurnoId = NuevoTurnoAtendido(),
             PacienteId = 1,
             Observaciones = "Factura de prueba",
             Detalles = new List<CrearFacturaDetalleDto>
@@ -89,6 +103,7 @@ public class FacturaServiceTests
     {
         return await _service.CrearAsync(new CrearFacturaDto
         {
+            TurnoId = NuevoTurnoAtendido(),
             PacienteId = 1,
             Detalles = new List<CrearFacturaDetalleDto>
             {
@@ -166,6 +181,7 @@ public class FacturaServiceTests
     {
         var factura = await _service.CrearAsync(new CrearFacturaDto
         {
+            TurnoId = NuevoTurnoAtendido(),
             PacienteId = 1,
             Detalles = new List<CrearFacturaDetalleDto>
             {
@@ -188,6 +204,7 @@ public class FacturaServiceTests
     {
         var factura = await _service.CrearAsync(new CrearFacturaDto
         {
+            TurnoId = NuevoTurnoAtendido(),
             PacienteId = 1,
             Detalles = new List<CrearFacturaDetalleDto>
             {

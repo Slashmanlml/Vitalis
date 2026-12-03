@@ -8,7 +8,8 @@ import { AuthInterceptor } from './interceptors/auth.interceptor';
 import { ErrorInterceptor } from './interceptors/error.interceptor';
 
 import { LoginComponent } from './login/login';
-import { authGuard, pacienteGuard } from './guards/auth.guard';
+import { authGuard, pacienteGuard, pantallaSalaGuard } from './guards/auth.guard';
+import { accesoPantallaGuard } from './utils/accesos';
 
 
 // Rutas perezosas (loadComponent): cada pantalla viaja en su propio archivo y se
@@ -32,10 +33,19 @@ const routes: Routes = [
     loadComponent: () => import('./portal/portal').then(m => m.PortalComponent),
     canActivate: [pacienteGuard]
   },
+  // Pantalla para la tele de la sala de espera: fuera del panel (sin menú),
+  // a pantalla completa. Solo recepción y administración.
+  {
+    path: 'pantalla-sala',
+    loadComponent: () => import('./pantalla-sala/pantalla-sala').then(m => m.PantallaSalaComponent),
+    canActivate: [pantallaSalaGuard]
+  },
   {
     path: 'dashboard',
     loadComponent: () => import('./dashboard/dashboard').then(m => m.DashboardComponent),
     canActivate: [authGuard],
+    // Cada pantalla, solo para los roles que la pueden usar (utils/accesos.ts).
+    canActivateChild: [accesoPantallaGuard],
     children: [
       { path: 'pacientes', loadComponent: () => import('./pacientes/pacientes').then(m => m.PacientesComponent) },
       // Ficha del paciente. Va DESPUÉS de la ruta del listado: el router de
@@ -49,6 +59,8 @@ const routes: Routes = [
       { path: 'historia-clinica', loadComponent: () => import('./historia-clinica/historia-clinica').then(m => m.HistoriaClinicaComponent) },
       { path: 'prescripciones', loadComponent: () => import('./prescripciones/prescripciones').then(m => m.PrescripcionesComponent) },
       { path: 'sala-espera', loadComponent: () => import('./sala-espera/sala-espera').then(m => m.SalaEsperaComponent) },
+      // Atención en curso: consulta, receta y cierre del turno en un solo paso (H-15).
+      { path: 'atencion/:turnoId', loadComponent: () => import('./atencion/atencion').then(m => m.AtencionComponent) },
       { path: 'medicamentos', loadComponent: () => import('./medicamentos/medicamentos').then(m => m.MedicamentosComponent) },
       { path: 'prestaciones', loadComponent: () => import('./prestaciones/prestaciones').then(m => m.PrestacionesComponent) },
       { path: 'facturacion', loadComponent: () => import('./facturacion/facturacion').then(m => m.FacturacionComponent) },
@@ -63,7 +75,9 @@ const routes: Routes = [
     ]
   },
   { path: '', redirectTo: '/login', pathMatch: 'full' },
-  { path: '**', redirectTo: '/login' }
+  // Una dirección que no existe vuelve al inicio del panel (el authGuard manda al
+  // login si no hay sesión). Antes iba siempre al login, aun con la sesión abierta.
+  { path: '**', redirectTo: '/dashboard' }
 ];
 
 // Fechas, días y meses en español de Argentina en todo el sistema.

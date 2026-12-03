@@ -10,6 +10,11 @@ export class ConsultaMedicaService {
 
   constructor(private http: HttpClient) {}
 
+  /** Quién abrió la historia clínica del paciente y cuándo (sin contenido clínico). */
+  obtenerAccesos(pacienteId: number): Observable<{ usuario: string; fecha: string; que?: string[] }[]> {
+    return this.http.get<{ usuario: string; fecha: string; que?: string[] }[]>(`${this.apiUrl}/paciente/${pacienteId}/accesos`);
+  }
+
   obtenerPorPaciente(pacienteId: number): Observable<ConsultaMedica[]> {
     return this.http.get<ConsultaMedica[]>(`${this.apiUrl}/paciente/${pacienteId}`);
   }

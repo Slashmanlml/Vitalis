@@ -32,8 +32,8 @@ WORKDIR /app
 # Usuario sin privilegios: si alguien logra ejecutar algo dentro del contenedor,
 # no lo hace como root.
 RUN adduser --disabled-password --gecos "" vitalis \
- && mkdir -p /app/wwwroot/uploads \
- && chown -R vitalis:vitalis /app
+ && mkdir -p /app/wwwroot/uploads /home/vitalis/.aspnet/DataProtection-Keys \
+ && chown -R vitalis:vitalis /app /home/vitalis/.aspnet
 
 COPY --from=build --chown=vitalis:vitalis /publicado .
 

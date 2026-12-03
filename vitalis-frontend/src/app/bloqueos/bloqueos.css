@@ -1,5 +1,3 @@
-
-
 .cargando, .vacio { color: var(--text-muted); font-size: .9rem; padding: 12px 0; }
 
 .panel {
@@ -8,6 +6,7 @@
   border-radius: var(--radius-lg);
   padding: 18px 20px 20px;
   box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
 }
 
 .panel-header {
@@ -17,24 +16,111 @@
 .panel-header h2 { font-size: 1.02rem; font-weight: 700; color: var(--text-primary); }
 .panel-sub { font-size: .8rem; color: var(--text-muted); }
 
-/* ----------------------------------------------------------------- filtros */
+/* ----------------------------------------------------- formulario superior */
 
-.filtros { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
-.filtros label { display: flex; flex-direction: column; gap: 5px; }
-.filtros label.crece { flex: 1 1 240px; }
-.filtros label > span {
+.fila-superior { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.fila-superior label { display: flex; flex-direction: column; gap: 5px; }
+.campo-prof { flex: 1 1 220px; }
+.campo-motivo { flex: 2 1 260px; }
+.prof-fijo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; }
+.etiqueta-campo, .fila-superior label > span, .rango-fechas label > span {
   font-size: .75rem; font-weight: 600; color: var(--text-secondary);
 }
-.filtros select, .filtros input {
+.valor-fijo {
+  padding: .55rem .8rem; border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-primary); font-weight: 600; font-size: .9rem;
+}
+
+.fila-superior select, .fila-superior input, .rango-fechas input {
   padding: .55rem .8rem;
   border: 1px solid var(--border-color); border-radius: var(--radius-sm);
   background: var(--bg-primary); color: var(--text-primary);
   font-family: var(--font-primary); font-size: .9rem;
 }
-.filtros select:focus, .filtros input:focus {
+.fila-superior select:focus, .fila-superior input:focus, .rango-fechas input:focus {
   outline: none; border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), .15);
+  box-shadow: var(--focus-ring);
 }
+
+/* -------------------------------------------------------- días y rango */
+
+.bloque-fechas { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.modo-tabs { display: inline-flex; gap: 6px; }
+.modo-tabs button {
+  padding: 6px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-secondary);
+  font-family: var(--font-primary); font-size: .85rem; font-weight: 600; cursor: pointer;
+}
+.modo-tabs button.activo {
+  background: var(--color-primary); border-color: var(--color-primary); color: var(--text-on-color);
+}
+
+.dias-rapidos { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
+.dia-btn {
+  display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 6px 10px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-primary); color: var(--text-primary); cursor: pointer; transition: var(--transition-fast);
+}
+.dia-btn:hover { border-color: var(--color-primary); }
+.dia-btn.elegido { background: var(--color-primary); border-color: var(--color-primary); color: var(--text-on-color); }
+.dia-sem { font-size: .7rem; text-transform: uppercase; opacity: .85; }
+.dia-num { font-size: 1.05rem; font-weight: 700; }
+
+.otra-fecha {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  padding: 4px 10px; border: 1px dashed var(--border-color); border-radius: var(--radius-sm);
+  font-size: .75rem; color: var(--text-secondary);
+}
+.otra-fecha input {
+  border: none; background: transparent; color: var(--text-primary);
+  font-family: var(--font-primary); font-size: .85rem;
+}
+
+.rango-fechas { display: flex; gap: 14px; flex-wrap: wrap; }
+.rango-fechas label { display: flex; flex-direction: column; gap: 5px; }
+
+/* ----------------------------------------------------- grilla de 30 min */
+
+.bloque-horarios { margin-top: 16px; }
+.horario-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.check-todo-dia {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font-size: .9rem; font-weight: 600; color: var(--text-primary);
+}
+.ayuda-grilla { font-size: .8rem; color: var(--text-muted); }
+
+.grilla-horas {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px;
+}
+.slot-btn {
+  padding: 7px 4px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-primary); color: var(--text-primary);
+  font-family: var(--font-primary); font-size: .85rem; font-variant-numeric: tabular-nums;
+  cursor: pointer; transition: var(--transition-fast);
+}
+.slot-btn:hover { border-color: var(--color-primary); }
+.slot-btn.en-rango {
+  background: var(--color-primary-bg); border-color: var(--color-primary); color: var(--color-primary); font-weight: 600;
+}
+.slot-btn.extremo {
+  background: var(--color-primary); border-color: var(--color-primary); color: var(--text-on-color); font-weight: 700;
+}
+
+.resumen-seleccion {
+  margin-top: 10px; font-size: .9rem; color: var(--text-primary);
+}
+.resumen-seleccion::first-letter { text-transform: uppercase; }
+
+.error-inline {
+  margin-top: 10px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--bg-secondary); border-left: 3px solid var(--color-danger);
+  color: var(--color-danger); font-size: .85rem; font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- acciones */
 
 .acciones-alta {
   display: flex; align-items: center; gap: 12px;
@@ -42,12 +128,9 @@
 }
 .ayuda { font-size: .8rem; color: var(--text-muted); font-style: italic; }
 
-/* Botón de acción destructiva: el bloqueo cancela turnos sin vuelta atrás,
-   así que no comparte el estilo del primario. */
 .btn-danger {
   display: inline-flex; align-items: center; gap: .5rem;
-  padding: .75rem 1.5rem; border: none;
-  border-radius: var(--radius-sm);
+  padding: .75rem 1.5rem; border: none; border-radius: var(--radius-sm);
   background: var(--color-danger); color: var(--text-on-color);
   font-family: var(--font-primary); font-size: .95rem; font-weight: 600;
   cursor: pointer; transition: var(--transition-fast);
@@ -57,10 +140,10 @@
 
 .btn-text-danger {
   border: none; background: transparent; color: var(--color-danger);
-  font-family: var(--font-primary); font-size: .85rem; font-weight: 600;
-  cursor: pointer; padding: .3rem .5rem; border-radius: var(--radius-sm);
+  font-family: var(--font-primary); font-size: .82rem; font-weight: 600;
+  cursor: pointer; padding: .25rem .5rem; border-radius: var(--radius-sm);
 }
-.btn-text-danger:hover { background: hsl(var(--hue-danger), 75%, 96%); }
+.btn-text-danger:hover { background: var(--bg-secondary); }
 
 /* ---------------------------------------------------------------- impacto */
 
@@ -68,42 +151,51 @@
   margin-top: 16px; padding: 16px;
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
-  background: hsl(var(--hue-danger), 75%, 97%);
-}
-
-/* Sin turnos afectados la advertencia no corresponde: se vuelve neutra. */
-.impacto.impacto-vacio {
-  border-color: var(--border-color);
   background: var(--bg-secondary);
 }
+.impacto.impacto-vacio { border-color: var(--border-color); }
 
 .impacto-resumen {
   font-size: .95rem; color: var(--text-primary); margin-bottom: 12px; line-height: 1.5;
 }
-.impacto-resumen strong { font-size: 1.15rem; }
 .sin-aviso { display: block; margin-top: 4px; font-size: .85rem; color: var(--text-secondary); }
-
 .aviso-si { font-size: .8rem; color: var(--color-primary); font-weight: 600; }
 .aviso-no { font-size: .8rem; color: var(--color-danger); font-weight: 600; }
-.data-table thead { position: sticky; top: 0; z-index: 1; }
-.col-accion { text-align: right; }
 
-/* Lo pasado es contexto, no acción: baja de jerarquía visual. */
-.tabla-historica td { color: var(--text-secondary); }
+/* ---------------------------------------------------------------- tarjetas */
 
-.pill-curso {
-  display: inline-block; margin-left: 8px;
-  padding: 1px 8px; border-radius: 20px;
-  font-size: .7rem; font-weight: 700;
-  background: var(--color-primary-bg); color: var(--color-primary);
+.cards-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;
 }
-
-@media (prefers-color-scheme: dark) {
-  .impacto { background: hsl(var(--hue-danger), 45%, 14%); }
-  .btn-text-danger:hover { background: hsl(var(--hue-danger), 45%, 18%); }
+.bloqueo-card {
+  padding: 14px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  background: var(--bg-primary); display: flex; flex-direction: column; gap: 6px;
 }
+.bloqueo-card.en-curso { border-color: var(--color-primary); }
+.bloqueo-card.card-pasado { opacity: .72; background: var(--bg-secondary); }
+
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.badge {
+  display: inline-block; padding: 2px 10px; border-radius: 20px;
+  font-size: .72rem; font-weight: 700;
+}
+.badge-curso { background: var(--color-primary-bg); color: var(--color-primary); }
+.badge-proximo { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); }
+.badge-pasado { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); }
+
+.card-fecha { font-size: .95rem; font-weight: 700; color: var(--text-primary); margin: 2px 0 0; }
+.card-fecha::first-letter { text-transform: uppercase; }
+.card-prof { font-size: .85rem; color: var(--text-secondary); margin: 0; font-weight: 600; }
+.card-motivo { font-size: .85rem; color: var(--text-secondary); margin: 0; }
 
 @media (max-width: 700px) {
-  .filtros label.crece { flex-basis: 100%; }
   .acciones-alta { flex-direction: column; align-items: stretch; }
 }
+.slot-btn:disabled { opacity: 0.4; cursor: not-allowed; text-decoration: line-through; }
+.aviso-pasado { margin: 8px 0 0; font-size: 0.875rem; font-weight: 600; color: var(--color-danger); }
+.fecha-escrita { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--text-muted); text-transform: none; }
+.fecha-escrita::first-letter { text-transform: uppercase; }
+.fecha-escrita.mal { color: var(--color-danger); font-weight: 600; }
+.ayuda-rango { flex-basis: 100%; margin: 4px 0 0; font-size: 0.8rem; color: var(--text-muted); }
+.faltante { font-size: 0.875rem; color: var(--text-secondary); font-weight: 550; }
+.input-invalid { border-color: var(--color-danger) !important; }

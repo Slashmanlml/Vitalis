@@ -40,3 +40,6 @@ backend/src/Vitalis.Api/wwwroot/uploads/*
 
 # Copias de seguridad del servidor
 respaldos/
+
+# Secretos de la configuración de la mesa (docker-compose.mesa.yml)
+mesa.env

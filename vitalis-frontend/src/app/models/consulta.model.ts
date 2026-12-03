@@ -24,6 +24,8 @@ export interface CrearConsulta {
   indicaciones?: string;
   observaciones?: string;
   estudioAdjuntoUrl?: string;
+  /** Receta de la misma atención: se guarda junto con la consulta y el cierre del turno. */
+  receta?: { observaciones?: string; detalles: import('./prescripcion.model').CrearPrescripcionDetalle[] };
 }
 
 export interface EditarConsulta {

@@ -11,10 +11,22 @@ namespace Vitalis.Api.Controllers;
 public class ReportesController : ControllerBase
 {
     private readonly IReporteService _reporteService;
+    private readonly IReporteAgendaService _agenda;
 
-    public ReportesController(IReporteService reporteService)
+    public ReportesController(IReporteService reporteService, IReporteAgendaService agenda)
     {
         _reporteService = reporteService;
+        _agenda = agenda;
+    }
+
+    /// <summary>
+    /// Agenda de un período (días de la clínica, inclusive), comparada con el
+    /// período anterior de igual duración (H-25).
+    /// </summary>
+    [HttpGet("agenda")]
+    public async Task<IActionResult> Agenda([FromQuery] DateOnly desde, [FromQuery] DateOnly hasta, CancellationToken ct)
+    {
+        return Ok(await _agenda.ObtenerAsync(desde, hasta, ct));
     }
 
     [HttpGet("TurnosPorProfesional/{profesionalId}")]

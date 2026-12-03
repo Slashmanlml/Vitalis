@@ -34,14 +34,6 @@ public class RecordingEmailService : IEmailService
     public Task<IEnumerable<EmailLog>> GetEmailLogsAsync(string? origen = null, string? evento = null, string? estado = null) =>
         Task.FromResult<IEnumerable<EmailLog>>(new List<EmailLog>());
 
-    public Task<EmailLog> SimularEnvioAsync(string to, string tipoNotificacion, string? asuntoPersonalizado = null, string? cuerpoPersonalizado = null)
-    {
-        var subject = asuntoPersonalizado ?? tipoNotificacion;
-        Enviados.Add((to, subject));
-        return Task.FromResult(new EmailLog { Destinatario = to, Asunto = subject, Cuerpo = cuerpoPersonalizado ?? "", Origen = OrigenNotificacion.Simulado, Estado = EstadoNotificacion.Simulado });
-    }
-
-    public Task<bool> EliminarLogAsync(int id) => Task.FromResult(true);
 }
 
 public class BloqueoAgendaServiceTests

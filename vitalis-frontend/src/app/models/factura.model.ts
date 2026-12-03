@@ -2,6 +2,12 @@ export interface Factura {
   id: number;
   pacienteId: number;
   pacienteNombre: string;
+  /** Atención facturada (null en facturas anteriores al vínculo con el turno). */
+  turnoId?: number | null;
+  turnoFechaHora?: string | null;
+  profesionalNombre?: string | null;
+  obraSocialId?: number | null;
+  obraSocialNombre?: string | null;
   fecha: string;
   total: number;
   estado: string;
@@ -28,7 +34,8 @@ export interface Pago {
 }
 
 export interface CrearFactura {
-  pacienteId: number;
+  /** Turno atendido que se factura: el paciente y la cobertura salen de él. */
+  turnoId: number;
   observaciones?: string;
   detalles: CrearFacturaDetalle[];
 }
@@ -36,7 +43,17 @@ export interface CrearFactura {
 export interface CrearFacturaDetalle {
   prestacionId: number;
   cantidad: number;
-  precioUnitario: number;
+}
+
+/** Turno atendido todavía sin factura. */
+export interface TurnoSinFacturar {
+  turnoId: number;
+  fechaHora: string;
+  pacienteId: number;
+  pacienteNombre: string;
+  profesionalNombre: string;
+  obraSocialId: number;
+  obraSocialNombre: string;
 }
 
 export interface RegistrarPago {

@@ -10,12 +10,12 @@
         <div class="avatar-large">{{ perfil?.nombre?.charAt(0) }}{{ perfil?.apellido?.charAt(0) }}</div>
         <div class="avatar-info">
           <h3>{{ perfil?.nombre }} {{ perfil?.apellido }}</h3>
-          <span class="role-badge">{{ perfil?.rol }}</span>
+          <span class="role-badge">{{ nombreRol(perfil?.rol) }}</span>
         </div>
       </div>
       <div class="info-rows">
-        <div class="info-row"><span class="info-label">Email</span><span class="info-value">{{ perfil?.email }}</span></div>
-        <div class="info-row"><span class="info-label">Rol</span><span class="info-value">{{ perfil?.rol }}</span></div>
+        <div class="info-row"><span class="info-label">Correo</span><span class="info-value">{{ perfil?.email }}</span></div>
+        <div class="info-row"><span class="info-label">Rol</span><span class="info-value">{{ nombreRol(perfil?.rol) }}</span></div>
       </div>
     </section>
 

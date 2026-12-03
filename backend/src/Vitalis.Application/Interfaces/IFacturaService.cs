@@ -9,4 +9,6 @@ public interface IFacturaService
     Task<FacturaDto?> ObtenerPorIdAsync(int id);
     Task<FacturaDto> CrearAsync(CrearFacturaDto dto);
     Task<FacturaDto> RegistrarPagoAsync(RegistrarPagoDto dto);
+    /// <summary>Turnos atendidos en los últimos <paramref name="dias"/> días que todavía no tienen factura.</summary>
+    Task<List<TurnoSinFacturarDto>> ObtenerTurnosSinFacturarAsync(int dias = 60);
 }

@@ -1,11 +1,13 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EspecialidadService } from '../services/especialidad.service';
+import { ToastService } from '../services/toast.service';
 import { Especialidad, CrearEspecialidad, EditarEspecialidad } from '../models/especialidad.model';
 import { puedeEditar } from '../utils/permisos';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-especialidades',
   standalone: true,
   imports: [CommonModule, FormsModule],
@@ -22,14 +24,21 @@ export class EspecialidadesComponent implements OnInit {
 
   form: CrearEspecialidad = { nombre: '', descripcion: '' };
 
-  constructor(private service: EspecialidadService, private cdr: ChangeDetectorRef) {}
+  constructor(
+    private service: EspecialidadService,
+    private toastService: ToastService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit() { this.cargar(); }
 
   cargar() {
-    this.service.obtenerTodas().subscribe(data => {
-      this.especialidades = data;
-      this.cdr.detectChanges();
+    this.service.obtenerTodas().subscribe({
+      next: data => {
+        this.especialidades = data;
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al cargar especialidades', err)
     });
   }
 
@@ -94,25 +103,37 @@ export class EspecialidadesComponent implements OnInit {
 
     if (this.editMode && this.selectedEsp) {
       const dto: EditarEspecialidad = { ...this.form };
-      this.service.editar(this.selectedEsp.id, dto).subscribe(() => {
-        this.cargar();
-        this.showModal = false;
-        this.cdr.detectChanges();
+      this.service.editar(this.selectedEsp.id, dto).subscribe({
+        next: () => {
+          this.toastService.success('Especialidad actualizada');
+          this.cargar();
+          this.showModal = false;
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al actualizar especialidad', err)
       });
     } else {
-      this.service.crear(this.form).subscribe(() => {
-        this.cargar();
-        this.showModal = false;
-        this.cdr.detectChanges();
+      this.service.crear(this.form).subscribe({
+        next: () => {
+          this.toastService.success('Especialidad creada');
+          this.cargar();
+          this.showModal = false;
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al crear especialidad', err)
       });
     }
   }
 
   eliminar(e: Especialidad) {
     if (confirm(`¿Eliminar especialidad ${e.nombre}?`)) {
-      this.service.eliminar(e.id).subscribe(() => {
-        this.cargar();
-        this.cdr.detectChanges();
+      this.service.eliminar(e.id).subscribe({
+        next: () => {
+          this.toastService.success('Especialidad eliminada');
+          this.cargar();
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al eliminar especialidad', err)
       });
     }
   }

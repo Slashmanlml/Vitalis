@@ -11,9 +11,12 @@ public class UsuarioService : IUsuarioService
 {
     private readonly VitalisDbContext _context;
 
-    public UsuarioService(VitalisDbContext context)
+    private readonly IUsuarioActual? _usuarioActual;
+
+    public UsuarioService(VitalisDbContext context, IUsuarioActual? usuarioActual = null)
     {
         _context = context;
+        _usuarioActual = usuarioActual;
     }
 
     public async Task<IEnumerable<UsuarioDto>> ObtenerTodosAsync(string? buscar)
@@ -131,12 +134,38 @@ public class UsuarioService : IUsuarioService
         };
     }
 
+    /// <summary>
+    /// Desactiva una cuenta (no la borra: sus acciones quedan en la auditoría).
+    /// No se puede desactivar la propia cuenta ni al último administrador activo:
+    /// cualquiera de las dos deja el sistema sin nadie que pueda administrarlo.
+    /// </summary>
     public async Task<bool> DesactivarAsync(int id)
+    {
+        var usuario = await _context.Usuarios.Include(u => u.Rol).FirstOrDefaultAsync(u => u.Id == id);
+        if (usuario == null) return false;
+
+        if (_usuarioActual?.UsuarioId == id)
+        {
+            throw new ConflictException("No podés desactivar tu propia cuenta.");
+        }
+        if (usuario.Activo && usuario.Rol?.Nombre == Vitalis.Domain.Constants.Roles.Administrador
+            && !await _context.Usuarios.AnyAsync(u => u.Id != id && u.Activo && u.Rol.Nombre == Vitalis.Domain.Constants.Roles.Administrador))
+        {
+            throw new ConflictException("Es el único administrador activo: activá otro antes de desactivarlo.");
+        }
+
+        usuario.Activo = false;
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>Vuelve a habilitar una cuenta desactivada (pedido de Antigravity, A2).</summary>
+    public async Task<bool> ReactivarAsync(int id)
     {
         var usuario = await _context.Usuarios.FindAsync(id);
         if (usuario == null) return false;
 
-        usuario.Activo = false;
+        usuario.Activo = true;
         await _context.SaveChangesAsync();
         return true;
     }

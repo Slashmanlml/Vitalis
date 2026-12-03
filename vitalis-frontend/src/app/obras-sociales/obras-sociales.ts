@@ -2,13 +2,11 @@ import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ObraSocialService } from '../services/obra-social.service';
+import { ToastService } from '../services/toast.service';
 import { ObraSocial, CrearObraSocial, EditarObraSocial } from '../models/obra-social.model';
 import { puedeEditar } from '../utils/permisos';
 
 @Component({
-  // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
-  // servidor en propiedades comunes (no signals), así que necesita la
-  // detección de cambios "de siempre" para que se dibuje al llegar la respuesta.
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-obras-sociales',
   standalone: true,
@@ -19,8 +17,8 @@ import { puedeEditar } from '../utils/permisos';
 export class ObrasSocialesComponent implements OnInit {
   puedeEditar = puedeEditar('obras-sociales');
   obrasSociales: ObraSocial[] = [];
-  showModal: boolean = false;
-  editMode: boolean = false;
+  showModal = false;
+  editMode = false;
   selectedOs: ObraSocial | null = null;
   touched: { [key: string]: boolean } = {};
 
@@ -28,14 +26,25 @@ export class ObrasSocialesComponent implements OnInit {
     nombre: '', codigo: '', activa: true
   };
 
-  constructor(private service: ObraSocialService, private cdr: ChangeDetectorRef) {}
+  constructor(
+    private service: ObraSocialService,
+    private toastService: ToastService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit() { this.cargar(); }
 
+  esParticular(os: ObraSocial | null): boolean {
+    return (os?.codigo || '').toUpperCase() === 'PART';
+  }
+
   cargar() {
-    this.service.obtenerTodas().subscribe(data => {
-      this.obrasSociales = data;
-      this.cdr.detectChanges();
+    this.service.obtenerTodas().subscribe({
+      next: data => {
+        this.obrasSociales = data;
+        this.cdr.detectChanges();
+      },
+      error: err => console.error('Error al cargar obras sociales', err)
     });
   }
 
@@ -75,7 +84,7 @@ export class ObrasSocialesComponent implements OnInit {
 
   getFieldError(field: string): string {
     if (!this.touched[field]) return '';
-    
+
     switch (field) {
       case 'nombre':
         if (!this.form.nombre) return 'El nombre es requerido';
@@ -90,37 +99,52 @@ export class ObrasSocialesComponent implements OnInit {
   }
 
   guardar() {
-    // Mark all fields as touched for validation
     ['nombre', 'codigo'].forEach(field => {
       this.touched[field] = true;
     });
 
-    if (!this.isFormValid()) {
-      return;
-    }
+    if (!this.isFormValid()) return;
 
     if (this.editMode && this.selectedOs) {
-      const dto: EditarObraSocial = { nombre: this.form.nombre, codigo: this.form.codigo, activa: this.form.activa };
-      this.service.editar(this.selectedOs.id, dto).subscribe(() => {
-        this.cargar();
-        this.showModal = false;
-        this.cdr.detectChanges();
+      const esPart = this.esParticular(this.selectedOs);
+      const dto: EditarObraSocial = {
+        nombre: this.form.nombre,
+        codigo: esPart ? 'PART' : this.form.codigo,
+        activa: esPart ? true : this.form.activa
+      };
+      this.service.editar(this.selectedOs.id, dto).subscribe({
+        next: () => {
+          this.cargar();
+          this.showModal = false;
+          this.toastService.success('Obra social actualizada con éxito');
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al actualizar obra social', err)
       });
     } else {
       const dto: CrearObraSocial = { nombre: this.form.nombre, codigo: this.form.codigo };
-      this.service.crear(dto).subscribe(() => {
-        this.cargar();
-        this.showModal = false;
-        this.cdr.detectChanges();
+      this.service.crear(dto).subscribe({
+        next: () => {
+          this.cargar();
+          this.showModal = false;
+          this.toastService.success('Obra social creada con éxito');
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al crear obra social', err)
       });
     }
   }
 
   eliminar(os: ObraSocial) {
+    if (this.esParticular(os)) return;
     if (confirm(`¿Eliminar obra social ${os.nombre}?`)) {
-      this.service.eliminar(os.id).subscribe(() => {
-        this.cargar();
-        this.cdr.detectChanges();
+      this.service.eliminar(os.id).subscribe({
+        next: () => {
+          this.cargar();
+          this.toastService.success('Obra social eliminada');
+          this.cdr.detectChanges();
+        },
+        error: err => console.error('Error al eliminar obra social', err)
       });
     }
   }

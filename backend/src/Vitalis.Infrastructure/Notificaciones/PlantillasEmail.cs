@@ -7,28 +7,29 @@ public static class PlantillasEmail
 {
     public static (string Asunto, string CuerpoHtml) Generar(string evento, Dictionary<string, string> datos)
     {
-        string pacNombre = ObtenerDato(datos, "PacienteNombre", "Estimado/a paciente");
-        string profNombre = ObtenerDato(datos, "ProfesionalNombre", "Profesional Médico");
+        string pacNombre = ObtenerDato(datos, "PacienteNombre", "paciente");
+        string profNombre = ObtenerDato(datos, "ProfesionalNombre", "tu profesional");
         string fechaHora = ObtenerDato(datos, "FechaHora", "");
-        string especialidad = ObtenerDato(datos, "Especialidad", "Consulta General");
+        // Para el asunto: ": 14/12 09:30" si hay fecha; nada si no la hay.
+        string cuando = string.IsNullOrWhiteSpace(fechaHora) ? "" : $": {fechaHora}";
+        string especialidad = ObtenerDato(datos, "Especialidad", "");
 
         switch (evento)
         {
+            // Turnos: textos sobrios, en voseo como el resto del sistema, con
+            // los datos que el paciente necesita para actuar (día, hora,
+            // profesional) y sin datos que Vitalis no registra (por ejemplo,
+            // la dirección del consultorio: no se inventa).
             case EventoNotificacion.TurnoCreado:
             {
-                string asunto = "Reserva de Turno Médico Registrada - Vitalis";
+                string asunto = $"Turno solicitado{cuando} - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "¡Turno Reservado con Éxito!",
+                    "Turno solicitado",
                     "#0f766e",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Le confirmamos que se ha registrado su solicitud de turno en nuestro consultorio.</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p><strong>Médico:</strong> Dr/Dra. {WebUtility.HtmlEncode(profNombre)}</p>
-                    <p><strong>Especialidad:</strong> {WebUtility.HtmlEncode(especialidad)}</p>
-                    <p><strong>Fecha y Hora:</strong> {WebUtility.HtmlEncode(fechaHora)}</p>
-                    <p><strong>Estado:</strong> Solicitado / Pendiente de confirmación</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Si necesita reprogramar o cancelar su turno, puede hacerlo desde el portal de autogestión.</p>"
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>Registramos tu turno. El consultorio te va a avisar cuando quede confirmado.</p>
+                    {DatosDelTurno(profNombre, especialidad, fechaHora)}
+                    <p style='font-size: 13px; color: #475569;'>Si no podés asistir, cancelalo desde el portal de pacientes o avisale a recepción, así el horario queda para otra persona.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -36,58 +37,46 @@ public static class PlantillasEmail
             case EventoNotificacion.TurnoReprogramado:
             {
                 string fechaAnterior = ObtenerDato(datos, "FechaAnterior", "");
-                string asunto = "Su Turno Médico fue Reprogramado - Vitalis";
+                string asunto = $"Tu turno cambió de horario{cuando} - Vitalis";
                 string bloqueAnterior = string.IsNullOrWhiteSpace(fechaAnterior)
                     ? ""
-                    : $@"<p style='color:#94a3b8;'><strong>Fecha anterior:</strong> <s>{WebUtility.HtmlEncode(fechaAnterior)}</s></p>";
+                    : $@"<p style='color:#64748b;'>Horario anterior: <s>{WebUtility.HtmlEncode(fechaAnterior)}</s></p>";
                 string cuerpo = FormatearContenedor(
-                    "Su Turno fue Reprogramado",
+                    "Turno reprogramado",
                     "#b45309",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Le informamos que la fecha de su turno ha sido modificada. Por favor, tome nota del nuevo horario.</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p><strong>Médico:</strong> Dr/Dra. {WebUtility.HtmlEncode(profNombre)}</p>
-                    <p><strong>Especialidad:</strong> {WebUtility.HtmlEncode(especialidad)}</p>
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>Tu turno pasó a un nuevo horario.</p>
                     {bloqueAnterior}
-                    <p><strong>Nueva fecha y hora:</strong> {WebUtility.HtmlEncode(fechaHora)}</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Si el nuevo horario no le resulta conveniente, comuníquese con el consultorio para reprogramarlo nuevamente.</p>"
+                    {DatosDelTurno(profNombre, especialidad, fechaHora)}
+                    <p style='font-size: 13px; color: #475569;'>Si el nuevo horario no te sirve, comunicate con recepción.</p>"
                 );
                 return (asunto, cuerpo);
             }
 
             case EventoNotificacion.TurnoConfirmado:
             {
-                string asunto = "Turno Médico Confirmado Oficialmente - Vitalis";
+                string asunto = $"Turno confirmado{cuando} - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "¡Su Turno ha sido Confirmado!",
+                    "Turno confirmado",
                     "#0f766e",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Nos complace informarle que su turno médico ha sido <strong>confirmado en la agenda oficial</strong>.</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p><strong>Profesional:</strong> Dr/Dra. {WebUtility.HtmlEncode(profNombre)} ({WebUtility.HtmlEncode(especialidad)})</p>
-                    <p><strong>Fecha y Hora:</strong> {WebUtility.HtmlEncode(fechaHora)}</p>
-                    <p><strong>Ubicación:</strong> Consultorio Central / Atención Virtual Vitalis</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Recomendamos presentarse con 10 minutos de antelación con su DNI y credencial médica.</p>"
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>Tu turno quedó confirmado.</p>
+                    {DatosDelTurno(profNombre, especialidad, fechaHora)}
+                    <p style='font-size: 13px; color: #475569;'>Te pedimos llegar unos minutos antes, con tu DNI y la credencial de tu cobertura.</p>"
                 );
                 return (asunto, cuerpo);
             }
 
             case EventoNotificacion.RecordatorioTurno:
             {
-                string horas = ObtenerDato(datos, "HorasRestantes", "24");
-                string asunto = $"Recordatorio: Su cita médica es en {horas} horas - Vitalis";
+                string asunto = $"Recordatorio de tu turno{cuando} - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "Recordatorio de Consulta Médica",
-                    "#d97706",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Le recordamos que tiene una consulta médica programada para las próximas <strong>{horas} horas</strong>.</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p><strong>Profesional:</strong> Dr/Dra. {WebUtility.HtmlEncode(profNombre)} ({WebUtility.HtmlEncode(especialidad)})</p>
-                    <p><strong>Fecha y Hora:</strong> {WebUtility.HtmlEncode(fechaHora)}</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Si no puede asistir, por favor infórmenos con anticipación para ceder el turno a otro paciente en espera.</p>"
+                    "Recordatorio de turno",
+                    "#0f766e",
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>Te recordamos tu próximo turno.</p>
+                    {DatosDelTurno(profNombre, especialidad, fechaHora)}
+                    <p style='font-size: 13px; color: #475569;'>Si no podés asistir, cancelalo desde el portal de pacientes o avisale a recepción.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -95,16 +84,16 @@ public static class PlantillasEmail
             case EventoNotificacion.TurnoCancelado:
             {
                 string motivo = ObtenerDato(datos, "Motivo", "");
-                string motivoHtml = string.IsNullOrWhiteSpace(motivo) ? "" : $"<p><strong>Motivo:</strong> {WebUtility.HtmlEncode(motivo)}</p>";
-                string asunto = "Aviso de Cancelación de Turno - Vitalis";
+                string motivoHtml = string.IsNullOrWhiteSpace(motivo) ? "" : $"<p>Motivo: {WebUtility.HtmlEncode(motivo)}</p>";
+                string asunto = $"Turno cancelado{cuando} - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "Aviso de Cancelación de Turno",
-                    "#e11d48",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Le informamos que el turno programado para el día <strong>{WebUtility.HtmlEncode(fechaHora)}</strong> con el profesional <strong>Dr/Dra. {WebUtility.HtmlEncode(profNombre)}</strong> ha sido cancelado.</p>
+                    "Turno cancelado",
+                    "#9f1239",
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>Se canceló el siguiente turno:</p>
+                    {DatosDelTurno(profNombre, especialidad, fechaHora)}
                     {motivoHtml}
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Puede solicitar un nuevo turno cuando lo desee ingresando a nuestra plataforma o contactando a recepción.</p>"
+                    <p style='font-size: 13px; color: #475569;'>Podés pedir otro turno desde el portal de pacientes o comunicándote con recepción.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -121,7 +110,7 @@ public static class PlantillasEmail
                     "Tu consulta quedó registrada",
                     "#0f766e",
                     $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>El/la Dr/Dra. <strong>{WebUtility.HtmlEncode(profNombre)}</strong> registró tu consulta del <strong>{WebUtility.HtmlEncode(fechaHora)}</strong> y te dejó indicaciones.</p>
+                    <p><strong>{WebUtility.HtmlEncode(profNombre)}</strong> registró tu consulta del <strong>{WebUtility.HtmlEncode(fechaHora)}</strong> y te dejó indicaciones.</p>
                     {BotonPortal(datos, "Ver mis indicaciones")}
                     <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
                     <p style='font-size: 12px; color: #64748b;'>Por tu privacidad, los datos de salud no se envían por correo: los ves solo vos, en el portal, después de iniciar sesión.</p>"
@@ -136,7 +125,7 @@ public static class PlantillasEmail
                     "Tenés una receta nueva",
                     "#0f766e",
                     $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>El/la Dr/Dra. <strong>{WebUtility.HtmlEncode(profNombre)}</strong> te emitió una receta. Los medicamentos, las dosis y las indicaciones están en el portal.</p>
+                    <p><strong>{WebUtility.HtmlEncode(profNombre)}</strong> te emitió una receta. Los medicamentos, las dosis y las indicaciones están en el portal.</p>
                     {BotonPortal(datos, "Ver mi receta")}
                     <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
                     <p style='font-size: 12px; color: #64748b;'>Por tu privacidad, los datos de salud no se envían por correo: los ves solo vos, en el portal, después de iniciar sesión.</p>"
@@ -146,15 +135,13 @@ public static class PlantillasEmail
 
             case EventoNotificacion.BienvenidaPaciente:
             {
-                string asunto = "¡Bienvenido/a al Portal Médico Vitalis!";
+                string asunto = "Tu cuenta en el portal de pacientes - Vitalis";
                 string cuerpo = FormatearContenedor(
-                    "Bienvenido/a a Vitalis",
-                    "#0284c7",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Se ha creado con éxito su ficha clínica en nuestro sistema de consultorios médicos virtuales.</p>
-                    <p>A partir de ahora podrá gestionar sus turnos, acceder a sus recetas médicas y consultar su historial de forma digital y segura.</p>
-                    <hr style='border:0; border-top:1px solid #e2e8f0; margin: 15px 0;'/>
-                    <p style='font-size: 13px; color: #475569;'>Si tiene dudas o consultas, nuestro equipo de recepción está a su entera disposición.</p>"
+                    "Te damos la bienvenida",
+                    "#0f766e",
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>Ya tenés tu cuenta en el portal de pacientes. Desde ahí podés pedir y cancelar turnos, y ver tus indicaciones y recetas.</p>
+                    <p style='font-size: 13px; color: #475569;'>Si no fuiste vos quien creó esta cuenta, avisale a recepción.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -220,18 +207,26 @@ public static class PlantillasEmail
 
             default:
             {
-                string asunto = ObtenerDato(datos, "Asunto", "Notificación Informativa - Vitalis");
-                string contenido = ObtenerDato(datos, "Cuerpo", "Estimado/a paciente, le enviamos un mensaje informativo sobre sus consultas médicas.");
+                string asunto = ObtenerDato(datos, "Asunto", "Aviso del consultorio - Vitalis");
+                string contenido = ObtenerDato(datos, "Cuerpo", "");
                 string cuerpo = FormatearContenedor(
-                    "Notificación del Consultorio",
+                    "Aviso del consultorio",
                     "#0f766e",
-                    $@"<p>Estimado/a <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <div style='padding: 10px 0;'>{contenido}</div>"
+                    $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
+                    <p>{WebUtility.HtmlEncode(contenido)}</p>"
                 );
                 return (asunto, cuerpo);
             }
         }
     }
+
+    /// <summary>Bloque con los datos del turno, igual en todos los avisos de turnos.</summary>
+    private static string DatosDelTurno(string profesional, string especialidad, string fechaHora) =>
+        $@"<table style='border-collapse:collapse; margin: 16px 0; font-size: 15px;'>
+                    <tr><td style='padding:4px 16px 4px 0; color:#64748b;'>Día y hora</td><td style='padding:4px 0;'><strong>{WebUtility.HtmlEncode(fechaHora)}</strong></td></tr>
+                    <tr><td style='padding:4px 16px 4px 0; color:#64748b;'>Profesional</td><td style='padding:4px 0;'>{WebUtility.HtmlEncode(profesional)}</td></tr>
+                    {(string.IsNullOrWhiteSpace(especialidad) ? "" : $"<tr><td style='padding:4px 16px 4px 0; color:#64748b;'>Especialidad</td><td style='padding:4px 0;'>{WebUtility.HtmlEncode(especialidad)}</td></tr>")}
+                </table>";
 
     /// <summary>Botón al portal del paciente (la dirección la agrega EmailService).</summary>
     private static string BotonPortal(Dictionary<string, string> datos, string texto)
@@ -263,7 +258,7 @@ public static class PlantillasEmail
                 {contenidoHtml}
             </div>
             <div style='background: #f1f5f9; padding: 14px 20px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;'>
-                <strong>Vitalis Consultorios Médicos</strong> · Plataforma Integral de Salud
+                <strong>Vitalis</strong> · Gestión de consultorio médico<br/>Sistema desarrollado como trabajo final de la carrera de Analista de Sistemas.
             </div>
         </div>";
     }

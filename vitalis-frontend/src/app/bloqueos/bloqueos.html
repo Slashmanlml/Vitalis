@@ -3,7 +3,7 @@
   <div class="page-header">
     <div>
       <h1>Bloquear agenda</h1>
-      <p>Inhabilite franjas horarias por ausencias, congresos o licencias</p>
+      <p>Inhabilitá días o franjas horarias por ausencias, congresos o licencias</p>
     </div>
   </div>
 
@@ -11,11 +11,11 @@
   <section class="panel">
     <header class="panel-header">
       <h2>Nuevo bloqueo</h2>
-      <span class="panel-sub">Se cancelan los turnos del rango y se avisa a los pacientes</span>
+      <span class="panel-sub">Antes de confirmar vas a ver qué turnos se cancelan</span>
     </header>
 
-    <div class="filtros">
-      <label *ngIf="userRol !== 'Medico'">
+    <div class="fila-superior">
+      <label class="campo-prof" *ngIf="userRol !== 'Medico'">
         <span>Profesional</span>
         <select [(ngModel)]="form.profesionalId" (change)="invalidarImpacto()">
           <option [ngValue]="0" disabled>Elegí un profesional</option>
@@ -25,30 +25,100 @@
         </select>
       </label>
 
-      <label>
-        <span>Desde</span>
-        <input type="datetime-local" [(ngModel)]="form.fechaHoraInicio" (change)="invalidarImpacto()" />
-      </label>
+      <div class="prof-fijo" *ngIf="userRol === 'Medico' && profesionalFijoNombre">
+        <span class="etiqueta-campo">Profesional</span>
+        <span class="valor-fijo">{{ profesionalFijoNombre }}</span>
+      </div>
 
-      <label>
-        <span>Hasta</span>
-        <input type="datetime-local" [(ngModel)]="form.fechaHoraFin" (change)="invalidarImpacto()" />
-      </label>
-
-      <label class="crece">
-        <span>Motivo</span>
-        <input type="text" [(ngModel)]="form.motivo" (input)="invalidarImpacto()"
-               placeholder="Ej: congreso de cardiología" />
+      <label class="campo-motivo">
+        <span>Motivo *</span>
+        <input type="text" [(ngModel)]="form.motivo" (input)="invalidarImpacto()" maxlength="200" aria-required="true"
+               placeholder="Ej.: congreso de cardiología, licencia, capacitación" />
       </label>
     </div>
+
+    <!-- Día o rango de días -->
+    <div class="bloque-fechas">
+      <div class="modo-tabs" role="tablist" aria-label="Tipo de período">
+        <button type="button" role="tab" [attr.aria-selected]="modoRango === 'dia'"
+                [class.activo]="modoRango === 'dia'" (click)="cambiarModo('dia')">
+          Un día
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="modoRango === 'rango'"
+                [class.activo]="modoRango === 'rango'" (click)="cambiarModo('rango')">
+          Varios días
+        </button>
+      </div>
+
+      <div class="dias-rapidos" *ngIf="modoRango === 'dia'">
+        <button type="button" *ngFor="let d of diasRapidos" class="dia-btn"
+                [class.elegido]="d === fechaInicio" (click)="elegirDiaRapido(d)">
+          <span class="dia-sem">{{ etiquetaDiaCorto(d) }}</span>
+          <span class="dia-num">{{ numeroDia(d) }}</span>
+        </button>
+        <label class="otra-fecha" title="Elegir otra fecha">
+          <span>Otra fecha</span>
+          <input type="date" [min]="hoy" [ngModel]="fechaInicio" (ngModelChange)="onFechaInicioChange($event)" />
+        </label>
+      </div>
+
+      <div class="rango-fechas" *ngIf="modoRango === 'rango'">
+        <label>
+          <span>Desde el día</span>
+          <input type="date" [min]="hoy" [ngModel]="fechaInicio" (ngModelChange)="onFechaInicioChange($event)" />
+          <small class="fecha-escrita">{{ fechaLarga(fechaInicio) }}</small>
+        </label>
+        <label>
+          <span>Hasta el día</span>
+          <input type="date" [min]="fechaInicio || hoy" [(ngModel)]="fechaFin" (change)="invalidarImpacto()"
+                 [class.input-invalid]="rangoInvertido" [attr.aria-invalid]="rangoInvertido || null" />
+          <small class="fecha-escrita" [class.mal]="rangoInvertido">{{ rangoInvertido ? 'Es anterior a "desde"' : fechaLarga(fechaFin) }}</small>
+        </label>
+        <p class="ayuda-rango">El bloqueo va desde el horario de inicio del primer día hasta el de fin del último día.</p>
+      </div>
+    </div>
+
+    <!-- Todo el día o grilla de 30 min -->
+    <div class="bloque-horarios">
+      <div class="horario-header">
+        <label class="check-todo-dia">
+          <input type="checkbox" [(ngModel)]="todoElDia" (change)="invalidarImpacto()" />
+          <span>Todo el día (08:00 a 20:00)</span>
+        </label>
+        <span class="ayuda-grilla" *ngIf="!todoElDia">
+          {{ esperandoFin ? 'Ahora tocá el último bloque para cerrar la franja' : 'Tocá un bloque de inicio y luego el de fin (grilla de 30 min)' }}
+        </span>
+      </div>
+
+      <div class="grilla-horas" *ngIf="!todoElDia" role="group" aria-label="Franja horaria de 08:00 a 20:00">
+        <button type="button" *ngFor="let s of slots" class="slot-btn"
+                [class.en-rango]="slotEnRango(s.minutos)"
+                [class.extremo]="slotEsInicio(s.minutos) || slotEsFin(s.minutos)"
+                [disabled]="slotPasado(s.minutos)"
+                [attr.title]="slotPasado(s.minutos) ? 'Ya pasó' : null"
+                (click)="tocarSlot(s)">
+          {{ s.hora }}
+        </button>
+      </div>
+
+      <p class="aviso-pasado" role="alert" *ngIf="empiezaEnElPasado">
+        La franja empieza antes de ahora: elegí un horario que todavía no pasó.
+      </p>
+      <p class="resumen-seleccion" *ngIf="resumenSeleccion">
+        <strong>Selección:</strong> {{ resumenSeleccion }}
+      </p>
+    </div>
+
+    <p class="error-inline" role="alert" *ngIf="errorFormulario">{{ errorFormulario }}</p>
 
     <!-- Paso 1: revisar -->
     <div class="acciones-alta" *ngIf="!impacto">
       <button class="btn-primary" (click)="verificarImpacto()"
               [disabled]="!formCompleto || consultandoImpacto">
-        {{ consultandoImpacto ? 'Revisando…' : 'Revisar turnos afectados' }}
+        {{ consultandoImpacto ? 'Revisando turnos…' : 'Revisar turnos afectados' }}
       </button>
-      <span class="ayuda">Antes de bloquear vas a ver qué turnos se cancelan.</span>
+      <span class="ayuda" *ngIf="formCompleto">Antes de bloquear vas a ver qué turnos se cancelan.</span>
+      <span class="faltante" role="status" *ngIf="!formCompleto">Para continuar falta: {{ faltantes.join(', ') }}.</span>
     </div>
 
     <!-- Paso 2: confirmar con el impacto a la vista -->
@@ -58,7 +128,7 @@
         <strong>{{ impacto.cantidadTurnos }}</strong>
         turno{{ impacto.cantidadTurnos === 1 ? '' : 's' }} se
         {{ impacto.cantidadTurnos === 1 ? 'cancelará' : 'cancelarán' }},
-        afectando a {{ impacto.pacientesAfectados }}
+        afectando a <strong>{{ impacto.pacientesAfectados }}</strong>
         paciente{{ impacto.pacientesAfectados === 1 ? '' : 's' }}.
         <span class="sin-aviso" *ngIf="impacto.pacientesConEmail < impacto.pacientesAfectados">
           {{ impacto.pacientesAfectados - impacto.pacientesConEmail }}
@@ -78,7 +148,7 @@
           </thead>
           <tbody>
             <tr *ngFor="let t of impacto.turnos">
-              <td>{{ t.fechaHora | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ formatearFechaHora24(t.fechaHora) }}</td>
               <td>{{ t.pacienteNombre }}</td>
               <td>{{ t.estado }}</td>
               <td>
@@ -92,7 +162,12 @@
 
       <div class="acciones-alta">
         <button class="btn-danger" (click)="confirmar()" [disabled]="guardando">
-          {{ guardando ? 'Bloqueando…' : 'Confirmar bloqueo' }}
+          <ng-container *ngIf="guardando">Bloqueando…</ng-container>
+          <ng-container *ngIf="!guardando">
+            {{ impacto.cantidadTurnos > 0
+               ? 'Bloquear y cancelar ' + impacto.cantidadTurnos + ' turno' + (impacto.cantidadTurnos === 1 ? '' : 's')
+               : 'Confirmar bloqueo' }}
+          </ng-container>
         </button>
         <button class="btn-secondary" (click)="limpiarFormulario()">Cancelar</button>
         <span class="ayuda">Esta acción no se puede deshacer.</span>
@@ -102,64 +177,45 @@
 
   <p class="cargando" *ngIf="cargando">Cargando bloqueos…</p>
 
-  <!-- Vigentes -->
+  <!-- Vigentes (próximos primero) -->
   <section class="panel" *ngIf="!cargando">
     <header class="panel-header">
       <h2>Bloqueos vigentes</h2>
-      <span class="panel-sub">{{ bloqueosVigentes.length }} en total</span>
+      <span class="panel-sub">{{ bloqueosVigentes.length }} {{ bloqueosVigentes.length === 1 ? 'bloqueo' : 'bloqueos' }}</span>
     </header>
 
-    <div class="table-container" *ngIf="bloqueosVigentes.length; else sinVigentes">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th *ngIf="userRol !== 'Medico'">Profesional</th>
-            <th>Desde</th><th>Hasta</th><th>Motivo</th><th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let b of bloqueosVigentes">
-            <td *ngIf="userRol !== 'Medico'">{{ b.profesionalNombre }}</td>
-            <td>
-              {{ b.fechaHoraInicio | date:'dd/MM/yyyy HH:mm' }}
-              <span class="pill-curso" *ngIf="estaEnCurso(b)">En curso</span>
-            </td>
-            <td>{{ b.fechaHoraFin | date:'dd/MM/yyyy HH:mm' }}</td>
-            <td>{{ b.motivo }}</td>
-            <td class="col-accion">
-              <button class="btn-text-danger" (click)="eliminar(b.id)">Eliminar</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="cards-grid" *ngIf="bloqueosVigentes.length; else sinVigentes">
+      <article class="bloqueo-card" *ngFor="let b of bloqueosVigentes" [class.en-curso]="estaEnCurso(b)">
+        <div class="card-top">
+          <span class="badge" [class.badge-curso]="estaEnCurso(b)" [class.badge-proximo]="!estaEnCurso(b)">
+            {{ estaEnCurso(b) ? 'En curso' : 'Próximo' }}
+          </span>
+          <button class="btn-text-danger" (click)="eliminar(b.id)">Eliminar</button>
+        </div>
+        <p class="card-fecha">{{ formatearRangoTarjeta(b.fechaHoraInicio, b.fechaHoraFin) }}</p>
+        <p class="card-prof" *ngIf="userRol !== 'Medico'">{{ b.profesionalNombre }}</p>
+        <p class="card-motivo">{{ b.motivo }}</p>
+      </article>
     </div>
     <ng-template #sinVigentes><p class="vacio">No hay bloqueos vigentes.</p></ng-template>
   </section>
 
-  <!-- Históricos -->
+  <!-- Pasados (atenuados y con texto) -->
   <section class="panel" *ngIf="!cargando && bloqueosPasados.length">
     <header class="panel-header">
       <h2>Bloqueos pasados</h2>
-      <span class="panel-sub">{{ bloqueosPasados.length }} en total</span>
+      <span class="panel-sub">{{ bloqueosPasados.length }} {{ bloqueosPasados.length === 1 ? 'bloqueo' : 'bloqueos' }}</span>
     </header>
 
-    <div class="table-container">
-      <table class="data-table tabla-historica">
-        <thead>
-          <tr>
-            <th *ngIf="userRol !== 'Medico'">Profesional</th>
-            <th>Desde</th><th>Hasta</th><th>Motivo</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let b of bloqueosPasados">
-            <td *ngIf="userRol !== 'Medico'">{{ b.profesionalNombre }}</td>
-            <td>{{ b.fechaHoraInicio | date:'dd/MM/yyyy HH:mm' }}</td>
-            <td>{{ b.fechaHoraFin | date:'dd/MM/yyyy HH:mm' }}</td>
-            <td>{{ b.motivo }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="cards-grid">
+      <article class="bloqueo-card card-pasado" *ngFor="let b of bloqueosPasados">
+        <div class="card-top">
+          <span class="badge badge-pasado">Pasado</span>
+        </div>
+        <p class="card-fecha">{{ formatearRangoTarjeta(b.fechaHoraInicio, b.fechaHoraFin) }}</p>
+        <p class="card-prof" *ngIf="userRol !== 'Medico'">{{ b.profesionalNombre }}</p>
+        <p class="card-motivo">{{ b.motivo }}</p>
+      </article>
     </div>
   </section>
 </div>

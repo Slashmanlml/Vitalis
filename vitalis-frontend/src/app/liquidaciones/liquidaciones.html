@@ -1,6 +1,6 @@
 <div class="page-container">
   <div class="page-header">
-    <div><h1>Liquidaciones</h1><p>Gestión de cierres de caja por profesional</p></div>
+    <div><h1>Liquidaciones</h1><p>Honorarios de cada profesional por las consultas atendidas en un período cerrado.</p></div>
     <button class="btn-primary" (click)="abrirModal()">
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       Nueva liquidación
@@ -8,8 +8,8 @@
   </div>
 
   <div class="filters-bar">
-    <select class="filter-select" [(ngModel)]="filtroEstado">
-      <option value="todas">Todas</option>
+    <select class="filter-select" [(ngModel)]="filtroEstado" aria-label="Estado de la liquidación">
+      <option value="todas">Todas las liquidaciones</option>
       <option value="Pendiente">Pendientes</option>
       <option value="Liquidada">Liquidadas</option>
     </select>
@@ -18,7 +18,7 @@
   <div class="table-container">
     <table class="data-table">
       <thead>
-        <tr><th>Profesional</th><th>Período</th><th>Total</th><th>Estado</th><th>Fecha creación</th><th>Acciones</th></tr>
+        <tr><th>Profesional</th><th>Período</th><th>Total</th><th>Estado</th><th>Creada</th><th>Acciones</th></tr>
       </thead>
       <tbody>
         <tr *ngFor="let l of filtered">
@@ -28,9 +28,9 @@
           <td><span class="status-badge" [ngClass]="getEstadoClass(l.estado)">{{ l.estado }}</span></td>
           <td>{{ l.fechaCreacion | date:'dd/MM/yyyy' }}</td>
           <td class="actions-cell">
-            <button class="btn-icon btn-icon-success" title="Liquidar" (click)="liquidar(l)" *ngIf="l.estado === 'Pendiente'">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-            </button>
+            <button class="btn-secondary btn-sm" (click)="liquidar(l)" *ngIf="l.estado === 'Pendiente'"
+                    [attr.aria-label]="'Marcar como pagada la liquidación de ' + l.profesionalNombre">Marcar pagada</button>
+            <span class="sin-accion" *ngIf="l.estado !== 'Pendiente'">—</span>
           </td>
         </tr>
         <tr *ngIf="filtered.length === 0"><td colspan="6" class="empty-state">No hay liquidaciones</td></tr>
@@ -53,12 +53,15 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label>Período desde</label><input type="date" [(ngModel)]="form.periodoDesde" /></div>
-        <div class="form-group"><label>Período hasta</label><input type="date" [(ngModel)]="form.periodoHasta" /></div>
+        <div class="form-group"><label>Período hasta</label><input type="date" [(ngModel)]="form.periodoHasta" [max]="ultimoDiaLiquidable" /></div>
+        <p class="ayuda-periodo" role="note">Solo se liquidan días ya cerrados (hasta ayer). Cuenta los turnos <strong>atendidos</strong> del período, con el honorario de la cobertura de cada turno.</p>
+        <p class="error-periodo" role="alert" *ngIf="periodoAbierto">El período tiene que terminar ayer o antes.</p>
+        <p class="error-periodo" role="alert" *ngIf="periodoInvertido">La fecha "desde" es posterior a "hasta".</p>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
-      <button class="btn-primary" (click)="guardar()" [disabled]="!form.profesionalId || !form.periodoDesde || !form.periodoHasta">Crear liquidación</button>
+      <button class="btn-primary" (click)="guardar()" [disabled]="!form.profesionalId || !form.periodoDesde || !form.periodoHasta || periodoAbierto || periodoInvertido">Crear liquidación</button>
     </div>
   </div>
 </div>

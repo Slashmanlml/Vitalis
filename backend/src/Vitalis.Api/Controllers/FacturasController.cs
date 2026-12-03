@@ -26,7 +26,14 @@ public class FacturasController : ControllerBase
         return Ok(await _service.ObtenerPorPacienteAsync(pacienteId));
     }
 
-    [HttpGet("{id}")]
+    /// <summary>Turnos atendidos que todavía no se facturaron (por defecto, últimos 60 días).</summary>
+    [HttpGet("sin-facturar")]
+    public async Task<IActionResult> GetSinFacturar([FromQuery] int dias = 60)
+    {
+        return Ok(await _service.ObtenerTurnosSinFacturarAsync(dias));
+    }
+
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
         var f = await _service.ObtenerPorIdAsync(id);

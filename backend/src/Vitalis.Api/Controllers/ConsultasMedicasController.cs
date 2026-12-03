@@ -25,6 +25,10 @@ public class ConsultasMedicasController : ControllerBase
         return Ok(consultas);
     }
 
+    /// <summary>Quién abrió la historia clínica del paciente y cuándo (sin contenido clínico).</summary>
+    [HttpGet("paciente/{pacienteId}/accesos")]
+    public async Task<IActionResult> GetAccesos(int pacienteId) => Ok(await _service.ObtenerAccesosAsync(pacienteId));
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {

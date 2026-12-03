@@ -2,6 +2,7 @@ using Vitalis.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Vitalis.Application.DTOs.Liquidaciones;
 using Vitalis.Application.Interfaces;
+using Vitalis.Domain.Constants;
 using Vitalis.Domain.Entities;
 using Vitalis.Infrastructure.Data;
 
@@ -11,7 +12,21 @@ public class LiquidacionService : ILiquidacionService
 {
     private readonly VitalisDbContext _context;
 
-    public LiquidacionService(VitalisDbContext context) => _context = context;
+    private readonly IRelojClinica? _reloj;
+
+    /// <param name="reloj">Hora de la clínica: el período "noviembre" son los
+    /// días de noviembre en la clínica, no en UTC. Sin reloj (pruebas viejas)
+    /// las fechas se toman como UTC.</param>
+    public LiquidacionService(VitalisDbContext context, IRelojClinica? reloj = null)
+    {
+        _context = context;
+        _reloj = reloj;
+    }
+
+    private DateTime AUtc(DateTime horaClinica) =>
+        DateTime.SpecifyKind(_reloj?.DesdeHoraDeLaClinica(horaClinica) ?? horaClinica, DateTimeKind.Utc);
+
+    private DateTime HoyEnLaClinica() => (_reloj?.AHoraDeLaClinica(DateTime.UtcNow) ?? DateTime.UtcNow).Date;
 
     public async Task<List<LiquidacionDto>> ObtenerTodasAsync()
     {
@@ -61,17 +76,30 @@ public class LiquidacionService : ILiquidacionService
             throw new ValidationException("La fecha de inicio del período debe ser anterior o igual a la de fin.");
         }
 
-        // Se normaliza a Utc antes de usarla en la consulta: Npgsql rechaza
-        // DateTimeKind.Unspecified como parámetro de consulta.
-        var fechaDesdeInicioDia = DateTime.SpecifyKind(dto.PeriodoDesde.Date, DateTimeKind.Utc);
-        var fechaHastaFinDia = DateTime.SpecifyKind(dto.PeriodoHasta.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+        // Solo se liquidan períodos cerrados. Si el período llegara hasta hoy o
+        // más adelante, la liquidación lo "ocuparía" (no se permiten dos que se
+        // superpongan) y las atenciones que se registren después dentro de ese
+        // período no se le pagarían nunca al profesional.
+        if (dto.PeriodoHasta.Date >= HoyEnLaClinica())
+        {
+            throw new ValidationException("Solo se liquidan períodos cerrados: el último día tiene que ser anterior a hoy. Si no, las atenciones que falten registrar en ese período quedarían sin pagar.");
+        }
 
+        // Días de la clínica convertidos a UTC: un turno de las 22:00 del 30/11
+        // (01:00 UTC del 1/12) es de noviembre.
+        var fechaDesdeInicioDia = AUtc(dto.PeriodoDesde.Date);
+        var fechaHastaFinDia = AUtc(dto.PeriodoHasta.Date.AddDays(1)).AddTicks(-1);
+
+        // Solo turnos ATENDIDOS: desde H-37 el turno pasa a Atendido únicamente
+        // al registrar la consulta. Antes se contaban también "En Consulta" (un
+        // estado que no existe) y cualquier turno con consulta, aunque estuviera
+        // en otro estado.
         var turnos = await _context.Turnos
             .Include(t => t.ObraSocial)
             .Where(t => t.ProfesionalId == dto.ProfesionalId &&
                         t.FechaHora >= fechaDesdeInicioDia &&
                         t.FechaHora <= fechaHastaFinDia &&
-                        (t.Estado == "Atendido" || t.Estado == "En Consulta" || t.ConsultaMedica != null))
+                        t.Estado == EstadosTurno.Atendido)
             .ToListAsync();
 
         if (turnos.Count == 0)
@@ -82,51 +110,25 @@ public class LiquidacionService : ILiquidacionService
         // Liquidar dos veces el mismo período le pagaría dos veces los mismos
         // turnos al profesional. Se rechaza cualquier superposición.
         var desdeUtc = DateTime.SpecifyKind(dto.PeriodoDesde.Date, DateTimeKind.Utc);
+        var hastaUtc = DateTime.SpecifyKind(dto.PeriodoHasta.Date, DateTimeKind.Utc);
         var haySuperposicion = await _context.Liquidaciones.AnyAsync(l =>
             l.ProfesionalId == dto.ProfesionalId &&
-            l.PeriodoDesde <= fechaHastaFinDia &&
+            l.PeriodoDesde <= hastaUtc &&
             l.PeriodoHasta >= desdeUtc);
         if (haySuperposicion)
         {
             throw new ConflictException("Ya hay una liquidación de este profesional que cubre parte de ese período.");
         }
 
-        decimal total = 0;
-        foreach (var t in turnos)
-        {
-            var codigo = t.ObraSocial?.Codigo;
-            decimal honorario = 0;
-            switch (codigo)
-            {
-                case "OSDE":
-                case "SM":
-                case "GAL":
-                    // Base rate $3200, 80% to doctor
-                    honorario = 3200m * 0.80m;
-                    break;
-                case "OSECAC":
-                case "IOMA":
-                    // Base rate $2400, 75% to doctor
-                    honorario = 2400m * 0.75m;
-                    break;
-                case "PAMI":
-                    // Base rate $2000, 70% to doctor
-                    honorario = 2000m * 0.70m;
-                    break;
-                default:
-                    // Particular: base rate $4000, 90% to doctor
-                    honorario = 4000m * 0.90m;
-                    break;
-            }
-            total += honorario;
-        }
+        var total = turnos.Sum(t => TarifasHonorarios.HonorarioPorConsulta(t.ObraSocial?.Codigo));
 
         var liquidacion = new Liquidacion
         {
             ProfesionalId = dto.ProfesionalId,
             // PostgreSQL exige DateTimeKind.Utc para timestamptz.
-            PeriodoDesde = DateTime.SpecifyKind(dto.PeriodoDesde, DateTimeKind.Utc),
-            PeriodoHasta = DateTime.SpecifyKind(dto.PeriodoHasta, DateTimeKind.Utc),
+            // El período se guarda como fechas (día de la clínica a las 00:00).
+            PeriodoDesde = desdeUtc,
+            PeriodoHasta = hastaUtc,
             Total = total,
             Estado = "Pendiente",
             FechaCreacion = DateTime.UtcNow

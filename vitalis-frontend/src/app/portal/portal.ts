@@ -46,8 +46,14 @@ export class PortalComponent implements OnInit {
 
     // Indicaciones y recetas: lo que antes viajaba por correo. El correo
     // ahora solo avisa y trae al paciente hasta acá.
-    this.portal.misIndicaciones().subscribe({ next: i => this.indicaciones = i });
-    this.portal.misRecetas().subscribe({ next: r => this.recetas = r });
+    this.portal.misIndicaciones().subscribe({
+      next: i => this.indicaciones = i,
+      error: err => console.error('Error al cargar indicaciones', err)
+    });
+    this.portal.misRecetas().subscribe({
+      next: r => this.recetas = r,
+      error: err => console.error('Error al cargar recetas', err)
+    });
   }
 
   /** El turno que más importa: el más cercano que todavía no pasó. */
@@ -74,7 +80,7 @@ export class PortalComponent implements OnInit {
   }
 
   claseEstado(estado: string): string {
-    return 'estado-' + estado.toLowerCase();
+    return 'estado-' + estado.toLowerCase().replace(/\s+/g, '-');
   }
 
   salir() {

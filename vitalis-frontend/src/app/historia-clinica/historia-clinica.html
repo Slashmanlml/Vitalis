@@ -1,220 +1,245 @@
-<div class="page-container">
+<div class="page-container hc">
   <div class="page-header">
     <div>
       <h1>Historia clínica</h1>
-      <p>Registro cronológico de la atención médica del paciente</p>
+      <p>Registro cronológico de la atención de cada paciente.</p>
     </div>
   </div>
 
-  <div class="patient-selector">
-    <label for="hc-paciente">Paciente:</label>
-    <select id="hc-paciente" [(ngModel)]="selectedPacienteId" (change)="seleccionarPaciente(selectedPacienteId)">
-      <option [ngValue]="0">Elegí un paciente</option>
-      <option *ngFor="let p of pacientes" [ngValue]="p.id">{{ p.apellido }}, {{ p.nombre }} · DNI {{ p.dni }}</option>
-    </select>
-  </div>
-
-  <section class="hc-card hoy" *ngIf="selectedPacienteId === 0">
-    <div class="section-header">
-      <h2>Pacientes de hoy</h2>
-      <span class="hoy-ayuda">Tocá uno para abrir su historia clínica</span>
+  <!-- Elección del paciente -->
+  <section class="eleccion" *ngIf="!paciente || cambiandoPaciente">
+    <div class="form-group buscador">
+      <label for="hc-paciente">Buscar cualquier paciente</label>
+      <app-buscador-paciente idCampo="hc-paciente" [pacientes]="pacientes" [pacienteId]="cambiandoPaciente ? 0 : (paciente?.id ?? 0)"
+        (pacienteElegido)="elegirPaciente($event)"></app-buscador-paciente>
     </div>
-    <div class="hoy-lista" *ngIf="turnosDeHoy.length > 0">
-      <button type="button" class="hoy-item" *ngFor="let t of turnosDeHoy" (click)="seleccionarPaciente(t.pacienteId)">
-        <span class="hoy-hora">{{ t.fechaHora | date:'HH:mm' }}</span>
-        <span class="hoy-nombre">{{ t.pacienteNombre }}</span>
-        <span class="hoy-estado" [attr.data-estado]="t.estado">{{ t.estado === 'Solicitado' ? 'Pendiente' : t.estado === 'En Atencion' ? 'En atención' : t.estado }}</span>
-      </button>
+    <button type="button" class="btn-link cerrar-eleccion" *ngIf="paciente && cambiandoPaciente" (click)="cambiandoPaciente = false">Seguir con {{ paciente.apellido }}, {{ paciente.nombre }}</button>
+    <div class="hoy" *ngIf="turnosDeHoy.length">
+      <span class="hoy-titulo">O elegí uno de tus pacientes de hoy</span>
+      <div class="hoy-lista">
+        <button type="button" *ngFor="let t of turnosDeHoy" class="hoy-chip" [class.activo]="paciente?.id === t.pacienteId"
+                (click)="elegirPaciente($any({ id: t.pacienteId }))">
+          <span class="hora">{{ t.fechaHora | date:'HH:mm' }}</span> {{ t.pacienteNombre }}
+        </button>
+      </div>
     </div>
-    <p class="hoy-vacio" *ngIf="turnosDeHoy.length === 0">
-      Hoy no tenés turnos. Elegí un paciente en la lista de arriba para ver su historia clínica.
-    </p>
   </section>
 
-  <ng-container *ngIf="selectedPacienteId > 0">
-    <div class="print-actions no-print" *ngIf="consultas.length > 0 || antecedentes.length > 0 || alergias.length > 0">
-      <button class="btn-secondary btn-sm" (click)="imprimirHistoria()">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        Imprimir historia
-      </button>
-    </div>
-    <div id="hc-print-content">
-    <div class="hc-grid">
-      <section class="hc-card hc-main">
-        <div class="section-header">
-          <h2>Consultas médicas</h2>
-          <button class="btn-primary btn-sm" (click)="abrirNuevaConsulta()">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Nueva consulta
+  <div class="estado-carga" *ngIf="cargandoHistoria" role="status">Abriendo la historia clínica…</div>
+
+  <ng-container *ngIf="paciente && !cargandoHistoria">
+    <!-- Cabecera del paciente -->
+    <header class="ficha">
+      <div class="ficha-principal">
+        <div class="iniciales" aria-hidden="true">{{ paciente.nombre[0] }}{{ paciente.apellido[0] }}</div>
+        <div>
+          <h2>{{ paciente.nombre }} {{ paciente.apellido }}</h2>
+          <dl class="ficha-datos">
+            <div><dt>Edad</dt><dd>{{ edad }} años <span class="sub">(nació el {{ paciente.fechaNacimiento | date:'dd/MM/yyyy' }})</span></dd></div>
+            <div><dt>DNI</dt><dd>{{ dni }}</dd></div>
+            <div><dt>Cobertura</dt><dd>{{ paciente.obraSocialNombre || 'Particular' }}</dd></div>
+            <div *ngIf="paciente.numeroAfiliado"><dt>Afiliado</dt><dd>{{ paciente.numeroAfiliado }}</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="ficha-acciones">
+        <span class="contador">{{ consultas.length }} {{ consultas.length === 1 ? 'consulta' : 'consultas' }}</span>
+        <button type="button" class="btn-secondary" (click)="buscarOtroPaciente()">Buscar otro paciente</button>
+        <button type="button" class="btn-secondary" (click)="imprimirHistoria()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Imprimir historia
+        </button>
+      </div>
+    </header>
+
+    <!-- Confidencialidad: lo que exige la ley, a la vista de quien lee -->
+    <section class="confidencial" aria-label="Confidencialidad de la historia clínica">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div>
+        <strong>Información confidencial: datos de salud.</strong>
+        <span>Solo el equipo médico accede; cada apertura queda registrada con usuario y hora, y lo asentado no se borra: se corrige dentro de las 24 h y la corrección queda auditada.</span>
+        <span class="normas">Ley 26.529 (art. 2 inc. d, 13 y 14) · Ley 25.326 (art. 2, 7 y 10, datos sensibles y secreto) · Ley 27.706 (historia clínica electrónica)</span>
+      </div>
+    </section>
+
+    <section class="alergias" [class.sin]="alergias.length === 0" aria-label="Alergias">
+      <span class="alergias-titulo">
+        <svg *ngIf="alergias.length" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        {{ alergias.length ? 'Alergias' : 'Sin alergias registradas' }}
+      </span>
+      <span class="alergia" *ngFor="let a of alergias" [class.grave]="nivel(a) === 2">
+        <strong>{{ a.sustancia }}</strong>
+        <span class="insignia">{{ a.severidad || 'sin severidad' }}</span>
+        <span class="reaccion" *ngIf="a.reaccion">{{ a.reaccion }}</span>
+      </span>
+      <button type="button" class="btn-link" (click)="abrirNuevaAlergia()">+ Registrar alergia</button>
+    </section>
+
+    <div class="cuerpo">
+      <!-- Línea de tiempo -->
+      <main class="tarjeta">
+        <div class="tarjeta-titulo">
+          <h3>Consultas</h3>
+          <div class="herramientas" *ngIf="consultas.length">
+            <div class="search-bar mini">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="search" [(ngModel)]="filtro" placeholder="Buscar en la historia" aria-label="Buscar en la historia" />
+            </div>
+            <button type="button" class="btn-link" (click)="desplegarTodo(abiertas.size === 0)">{{ abiertas.size ? 'Contraer todo' : 'Desplegar todo' }}</button>
+          </div>
+        </div>
+
+        <p class="ayuda" *ngIf="!consultas.length">Todavía no hay consultas registradas. Se registran desde la atención del turno, en la sala de espera.</p>
+        <p class="ayuda" *ngIf="consultas.length && !consultasFiltradas.length">Ninguna consulta menciona "{{ filtro }}".</p>
+
+        <ol class="linea">
+          <li *ngFor="let c of consultasFiltradas" class="consulta" [class.abierta]="abiertas.has(c.id)">
+            <button type="button" class="consulta-cabecera" (click)="alternar(c)" [attr.aria-expanded]="abiertas.has(c.id)">
+              <span class="fecha"><strong>{{ c.fecha | date:'dd/MM/yyyy' }}</strong> {{ c.fecha | date:'HH:mm' }}</span>
+              <span class="resumen">
+                <span class="motivo">{{ c.motivoConsulta }}</span>
+                <span class="dx" *ngIf="c.diagnostico">{{ c.diagnostico }}</span>
+              </span>
+              <span class="quien">{{ c.profesionalNombre }}</span>
+              <span class="rx" [class.vacio]="!recetasDe(c).length" [attr.title]="recetasDe(c).length ? 'Se emitió receta' : null" [attr.aria-label]="recetasDe(c).length ? 'Con receta' : null">{{ recetasDe(c).length ? 'Rx' : '' }}</span>
+              <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="consulta-detalle" *ngIf="abiertas.has(c.id)">
+              <dl>
+                <ng-container *ngIf="c.evolucion"><dt>Evolución y examen</dt><dd>{{ c.evolucion }}</dd></ng-container>
+                <ng-container *ngIf="c.diagnostico"><dt>Diagnóstico</dt><dd>{{ c.diagnostico }}</dd></ng-container>
+                <ng-container *ngIf="c.indicaciones"><dt>Indicaciones</dt><dd>{{ c.indicaciones }}</dd></ng-container>
+                <ng-container *ngIf="c.observaciones"><dt>Observaciones</dt><dd>{{ c.observaciones }}</dd></ng-container>
+              </dl>
+              <div class="receta-consulta" *ngFor="let r of recetasDe(c)">
+                <span class="receta-titulo">Receta</span>
+                <ul>
+                  <li *ngFor="let d of r.detalles"><strong>{{ d.medicamentoNombre }}</strong> — {{ d.dosis }}, {{ d.frecuencia }}, {{ d.duracion }}<ng-container *ngIf="d.cantidad"> · {{ d.cantidad }} {{ d.cantidad === 1 ? 'envase' : 'envases' }}</ng-container></li>
+                </ul>
+                <a routerLink="/dashboard/prescripciones" [queryParams]="{ pacienteId: paciente.id, receta: r.id }">Ver o imprimir la receta</a>
+              </div>
+              <a *ngIf="c.estudioAdjuntoUrl" href="#" class="adjunto" (click)="$event.preventDefault(); archivos.abrir(c.estudioAdjuntoUrl)">Ver estudio adjunto</a>
+            </div>
+          </li>
+        </ol>
+      </main>
+
+      <!-- Resumen lateral -->
+      <aside class="lateral">
+        <section class="tarjeta">
+          <div class="tarjeta-titulo">
+            <h3>Antecedentes</h3>
+            <button type="button" class="btn-link" (click)="abrirNuevoAntecedente()">+ Agregar</button>
+          </div>
+          <div *ngIf="antecedentesPorTipo.length; else sinAntecedentes">
+            <div class="grupo" *ngFor="let g of antecedentesPorTipo">
+              <span class="grupo-tipo">{{ g.tipo }}</span>
+              <span *ngFor="let a of g.items" class="grupo-item">{{ a.descripcion }}</span>
+            </div>
+          </div>
+          <ng-template #sinAntecedentes><p class="ayuda">Sin antecedentes registrados.</p></ng-template>
+        </section>
+        <section class="tarjeta">
+          <h3>Medicación reciente</h3>
+          <ul class="lista" *ngIf="medicacionReciente.length; else sinMedicacion">
+            <li *ngFor="let m of medicacionReciente"><strong>{{ m.nombre }}</strong><span>{{ m.detalle }} · {{ m.fecha | date:'dd/MM' }}</span></li>
+          </ul>
+          <ng-template #sinMedicacion><p class="ayuda">Sin recetas en los últimos 90 días.</p></ng-template>
+        </section>
+        <section class="tarjeta accesos" aria-labelledby="titulo-accesos">
+          <div class="tarjeta-titulo">
+            <h3 id="titulo-accesos">Quién abrió esta historia</h3>
+          </div>
+          <ol class="lista-accesos" *ngIf="accesos.length; else sinAccesos">
+            <li *ngFor="let a of (verTodosLosAccesos ? accesos : accesos.slice(0, 4))">
+              <time class="acceso-fecha">{{ a.fecha | date:'dd/MM/yyyy HH:mm' }}</time>
+              <span class="acceso-usuario">{{ a.usuario }}</span>
+              <span class="acceso-que" *ngIf="a.que?.length">Leyó {{ a.que!.join(', ') }}</span>
+            </li>
+          </ol>
+          <ng-template #sinAccesos><p class="ayuda">Todavía no se registraron aperturas.</p></ng-template>
+          <button type="button" class="btn-link" *ngIf="accesos.length > 4" (click)="verTodosLosAccesos = !verTodosLosAccesos">
+            {{ verTodosLosAccesos ? 'Ver menos' : 'Ver los ' + accesos.length + ' últimos' }}
           </button>
-        </div>
-
-        <div class="timeline">
-          <div *ngFor="let c of consultas" class="timeline-item">
-            <div class="timeline-dot"></div>
-            <div class="timeline-content card">
-              <div class="tl-header">
-                <span class="tl-date">{{ c.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
-                <span class="tl-doctor">{{ c.profesionalNombre }}</span>
-              </div>
-              <div class="tl-body">
-                <div class="tl-field">
-                  <label>Motivo</label>
-                  <p>{{ c.motivoConsulta }}</p>
-                </div>
-                <div class="tl-field" *ngIf="c.diagnostico">
-                  <label>Diagnóstico</label>
-                  <p>{{ c.diagnostico }}</p>
-                </div>
-                <div class="tl-field" *ngIf="c.evolucion">
-                  <label>Evolución</label>
-                  <p>{{ c.evolucion }}</p>
-                </div>
-                <div class="tl-field" *ngIf="c.indicaciones">
-                  <label>Indicaciones</label>
-                  <p>{{ c.indicaciones }}</p>
-                </div>
-                <div class="tl-field" *ngIf="c.estudioAdjuntoUrl">
-                  <label>Estudio clínico adjunto</label>
-                  <div class="clinical-attachment-view">
-                    <a href="#" (click)="$event.preventDefault(); archivos.abrir(c.estudioAdjuntoUrl)" class="attachment-link">
-                      <img [src]="c.estudioAdjuntoUrl | archivoSeguro | async" class="attachment-thumbnail" />
-                      <span class="attachment-link-label">Ver estudio ampliado</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div *ngIf="consultas.length === 0" class="empty-state">No hay consultas registradas</div>
-        </div>
-      </section>
-
-      <aside class="hc-sidebar">
-        <section class="hc-card">
-          <div class="section-header">
-            <h2>Antecedentes</h2>
-            <button class="btn-icon" title="Agregar" (click)="abrirNuevoAntecedente()">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            </button>
-          </div>
-          <div *ngFor="let a of antecedentes" class="list-item">
-            <span class="badge-tipo">{{ a.tipo }}</span>
-            <p>{{ a.descripcion }}</p>
-            <small>{{ a.fechaRegistro | date:'dd/MM/yyyy' }}</small>
-          </div>
-          <div *ngIf="antecedentes.length === 0" class="empty-state-sm">Sin antecedentes</div>
         </section>
 
-        <section class="hc-card">
-          <div class="section-header">
-            <h2>Alergias</h2>
-            <button class="btn-icon" title="Agregar" (click)="abrirNuevaAlergia()">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            </button>
-          </div>
-          <div *ngFor="let al of alergias" class="list-item">
-            <div class="alergia-header">
-              <span class="badge-alergia">{{ al.sustancia }}</span>
-              <span class="severidad-badge" [ngClass]="'sev-' + (al.severidad?.toLowerCase() || 'media')">{{ al.severidad || 'Media' }}</span>
-            </div>
-            <p *ngIf="al.reaccion">{{ al.reaccion }}</p>
-          </div>
-          <div *ngIf="alergias.length === 0" class="empty-state-sm">Sin alergias registradas</div>
-        </section>
       </aside>
     </div>
+
+    <!-- Documento para imprimir: no se ve en pantalla -->
+    <div id="hc-documento" class="hc-doc" aria-hidden="true">
+      <header class="doc-encabezado">
+        <div>
+          <div class="doc-marca">Vitalis · Consultorio médico</div>
+          <div class="doc-titulo">Historia clínica</div>
+        </div>
+        <div class="doc-emision">Emitida el {{ ahora | date:"dd/MM/yyyy 'a las' HH:mm" }}<br />por {{ emitidoPor }}</div>
+      </header>
+
+      <table class="doc-datos">
+        <tr><th>Paciente</th><td>{{ paciente.apellido }}, {{ paciente.nombre }}</td><th>DNI</th><td>{{ dni }}</td></tr>
+        <tr><th>Nacimiento</th><td>{{ paciente.fechaNacimiento | date:'dd/MM/yyyy' }} ({{ edad }} años)</td><th>Cobertura</th><td>{{ paciente.obraSocialNombre || 'Sin cobertura' }}<ng-container *ngIf="paciente.numeroAfiliado"> · {{ paciente.numeroAfiliado }}</ng-container></td></tr>
+        <tr><th>Domicilio</th><td>{{ paciente.direccion || '—' }}</td><th>Teléfono</th><td>{{ paciente.telefono || '—' }}</td></tr>
+      </table>
+
+      <div class="doc-seccion">
+        <div class="doc-subtitulo">Alergias</div>
+        <p *ngIf="!alergias.length">Sin alergias registradas.</p>
+        <p *ngIf="alergias.length"><ng-container *ngFor="let a of alergias; let ultimo = last"><strong>{{ a.sustancia }}</strong> ({{ a.severidad || 'sin severidad' }}<ng-container *ngIf="a.reaccion">: {{ a.reaccion }}</ng-container>){{ ultimo ? '.' : '; ' }}</ng-container></p>
+      </div>
+      <div class="doc-seccion">
+        <div class="doc-subtitulo">Antecedentes</div>
+        <p *ngIf="!antecedentes.length">Sin antecedentes registrados.</p>
+        <p *ngFor="let g of antecedentesPorTipo"><strong>{{ g.tipo }}:</strong>&nbsp;<ng-container *ngFor="let a of g.items; let ultimo = last">{{ a.descripcion }}{{ ultimo ? '.' : '; ' }}</ng-container></p>
+      </div>
+
+      <div class="doc-seccion">
+        <div class="doc-subtitulo">Registro de atenciones ({{ consultas.length }})</div>
+        <p *ngIf="!consultas.length">Sin atenciones registradas.</p>
+        <article class="doc-asiento" *ngFor="let c of consultasCronologicas; let i = index">
+          <div class="doc-asiento-cabecera">
+            <span>Asiento N.º {{ i + 1 }} · {{ c.fecha | date:"dd/MM/yyyy HH:mm" }}</span>
+            <span>{{ c.profesionalNombre }}<ng-container *ngIf="profesional(c.profesionalId) as pr"> · {{ pr.especialidadNombre }} · Mat. {{ pr.matricula }}</ng-container></span>
+          </div>
+          <p><strong>Motivo:</strong> {{ c.motivoConsulta }}</p>
+          <p *ngIf="c.evolucion"><strong>Evolución y examen:</strong> {{ c.evolucion }}</p>
+          <p *ngIf="c.diagnostico"><strong>Diagnóstico:</strong> {{ c.diagnostico }}</p>
+          <p *ngIf="c.indicaciones"><strong>Indicaciones:</strong> {{ c.indicaciones }}</p>
+          <p *ngIf="c.observaciones"><strong>Observaciones:</strong> {{ c.observaciones }}</p>
+          <p *ngFor="let r of recetasDe(c)"><strong>Receta:</strong>&nbsp;<ng-container *ngFor="let d of r.detalles; let ultimo = last">{{ d.medicamentoNombre }} ({{ d.dosis }}, {{ d.frecuencia }}, {{ d.duracion }}<ng-container *ngIf="d.cantidad">, {{ d.cantidad }} env.</ng-container>){{ ultimo ? '.' : '; ' }}</ng-container></p>
+        </article>
+      </div>
+
+      <footer class="doc-pie">
+        Documento generado por Vitalis, sistema desarrollado como Trabajo Final de la carrera de Analista de Sistemas. Contiene datos de salud, que son datos sensibles (Ley 25.326): su divulgación no autorizada está prohibida. La historia clínica es propiedad del paciente (Ley 26.529, art. 14). Este documento no reemplaza la historia clínica firmada digitalmente que exige el Decreto 1089/2012.
+      </footer>
     </div>
   </ng-container>
 </div>
 
-<!-- Modal Consulta -->
-<div class="modal-overlay" *ngIf="showConsultaModal" (click)="cerrarModal()">
-  <div class="modal-content modal-lg" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <h2>Nueva consulta médica</h2>
-      <button class="btn-close" (click)="cerrarModal()">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div class="form-row">
-        <div class="form-group">
-          <label>Turno *</label>
-          <select [(ngModel)]="consultaForm.turnoId" (change)="onTurnoChange()" required>
-            <option [ngValue]="0" disabled>Elegí el turno</option>
-            <option *ngFor="let t of turnosDisponibles" [ngValue]="t.id">{{ t.fechaHora | date:'dd/MM HH:mm' }} - {{ t.profesionalNombre }}</option>
-          </select>
-          <small class="aviso-turnos" *ngIf="turnosDisponibles.length === 0">
-            Este paciente no tiene turnos de hoy o anteriores pendientes de atención.
-          </small>
-        </div>
-        <div class="form-group">
-          <label>Profesional *</label>
-          <input type="text" [value]="getProfesionalNombrePorTurno(consultaForm.turnoId)" readonly class="campo-fijo" placeholder="Elegí un turno primero" />
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Motivo de consulta *</label>
-        <input type="text" [(ngModel)]="consultaForm.motivoConsulta" required />
-      </div>
-      <div class="form-group">
-        <label>Diagnóstico</label>
-        <textarea [(ngModel)]="consultaForm.diagnostico" rows="2"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Evolución</label>
-        <textarea [(ngModel)]="consultaForm.evolucion" rows="3"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Indicaciones</label>
-        <textarea [(ngModel)]="consultaForm.indicaciones" rows="2"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Observaciones</label>
-        <textarea [(ngModel)]="consultaForm.observaciones" rows="2"></textarea>
-      </div>
-      <div class="form-group attachment-upload-group">
-        <label>Adjuntar estudio clínico (radiografía, análisis, etc.)</label>
-        <div class="attachment-upload-box">
-          <input type="file" (change)="onFileSelected($event)" accept="image/*" id="attachment-file-input" style="display: none;" />
-          <label for="attachment-file-input" class="btn-attachment-upload">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            Seleccionar archivo de estudio
-          </label>
-          <span class="attachment-name" *ngIf="consultaForm.estudioAdjuntoUrl">
-            ✓ Archivo cargado correctamente: 
-            <a href="#" (click)="$event.preventDefault(); archivos.abrir(consultaForm.estudioAdjuntoUrl)" class="enlace-adjunto">Ver archivo</a>
-          </span>
-        </div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
-      <button class="btn-primary" (click)="guardarConsulta()">Registrar consulta</button>
-    </div>
-  </div>
-</div>
-
 <!-- Modal Antecedente -->
 <div class="modal-overlay" *ngIf="showAntecedenteModal" (click)="cerrarModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="titulo-antecedente" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>Nuevo antecedente</h2>
-      <button class="btn-close" (click)="cerrarModal()">&times;</button>
+      <h2 id="titulo-antecedente">Nuevo antecedente</h2>
+      <button class="btn-close" (click)="cerrarModal()" aria-label="Cerrar">&times;</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
-        <label>Tipo *</label>
-        <select [(ngModel)]="antecedenteForm.tipo">
-          <option value="Quirúrgico">Quirúrgico</option>
+        <label for="ant-tipo">Tipo</label>
+        <select id="ant-tipo" [(ngModel)]="antecedenteForm.tipo">
           <option value="Crónico">Crónico</option>
+          <option value="Quirúrgico">Quirúrgico</option>
           <option value="Familiar">Familiar</option>
-          <option value="Hábito">Hábito (tabaco, alcohol)</option>
+          <option value="Hábito (tabaco, alcohol)">Hábito (tabaco, alcohol)</option>
           <option value="Otro">Otro</option>
         </select>
       </div>
       <div class="form-group">
-        <label>Descripción *</label>
-        <textarea [(ngModel)]="antecedenteForm.descripcion" rows="3"></textarea>
+        <label for="ant-desc">Descripción</label>
+        <textarea id="ant-desc" rows="3" [(ngModel)]="antecedenteForm.descripcion" placeholder="Hipertensión arterial desde 2019"
+                  [class.input-invalid]="intentoGuardar && !antecedenteForm.descripcion.trim()"></textarea>
+        <span class="error-message" *ngIf="intentoGuardar && !antecedenteForm.descripcion.trim()">Escribí la descripción</span>
       </div>
     </div>
     <div class="modal-footer">
@@ -226,23 +251,26 @@
 
 <!-- Modal Alergia -->
 <div class="modal-overlay" *ngIf="showAlergiaModal" (click)="cerrarModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="titulo-alergia" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>Nueva alergia</h2>
-      <button class="btn-close" (click)="cerrarModal()">&times;</button>
+      <h2 id="titulo-alergia">Nueva alergia</h2>
+      <button class="btn-close" (click)="cerrarModal()" aria-label="Cerrar">&times;</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
-        <label>Sustancia *</label>
-        <input type="text" [(ngModel)]="alergiaForm.sustancia" />
+        <label for="al-sus">Sustancia</label>
+        <input id="al-sus" type="text" [(ngModel)]="alergiaForm.sustancia" placeholder="Penicilina"
+               [class.input-invalid]="intentoGuardar && !alergiaForm.sustancia.trim()" />
+        <span class="error-message" *ngIf="intentoGuardar && !alergiaForm.sustancia.trim()">Escribí la sustancia</span>
+        <span class="ayuda-campo">Usá el nombre genérico del medicamento o la sustancia: así la atención avisa al recetarlo.</span>
       </div>
       <div class="form-group">
-        <label>Reacción</label>
-        <input type="text" [(ngModel)]="alergiaForm.reaccion" />
+        <label for="al-reac">Reacción</label>
+        <input id="al-reac" type="text" [(ngModel)]="alergiaForm.reaccion" placeholder="Urticaria generalizada" />
       </div>
       <div class="form-group">
-        <label>Severidad</label>
-        <select [(ngModel)]="alergiaForm.severidad">
+        <label for="al-sev">Severidad</label>
+        <select id="al-sev" [(ngModel)]="alergiaForm.severidad">
           <option value="Leve">Leve</option>
           <option value="Moderada">Moderada</option>
           <option value="Severa">Severa</option>

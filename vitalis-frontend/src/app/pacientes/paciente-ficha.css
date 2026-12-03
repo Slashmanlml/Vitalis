@@ -643,3 +643,31 @@
   }
 }
 
+
+.alergias-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--color-danger);
+}
+.alergia-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 16px;
+  font-size: .8rem;
+  font-weight: 600;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+.alergia-chip.sev-alta { border-color: var(--color-danger); color: var(--color-danger); }
+.alergia-chip.sev-media { border-color: var(--color-warning); color: var(--color-warning); }
+
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: .78rem;
+  color: var(--text-muted);
+}

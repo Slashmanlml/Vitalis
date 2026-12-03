@@ -247,4 +247,44 @@ public class PrescripcionServiceTests
         await act.Should().ThrowAsync<NotFoundException>()
             .WithMessage("Medicamento con id 9999 no encontrado.");
     }
+
+    [Fact]
+    public async Task MisRecientes_Trae_Solo_Las_Del_Medico_De_La_Sesion_De_La_Mas_Nueva_A_La_Mas_Vieja()
+    {
+        _context.Prescripciones.AddRange(
+            new Prescripcion { Id = 1, ConsultaMedicaId = 1, PacienteId = 1, ProfesionalId = 1, Fecha = new DateTime(2026, 1, 1, 9, 0, 0, DateTimeKind.Utc) },
+            new Prescripcion { Id = 2, ConsultaMedicaId = 1, PacienteId = 1, ProfesionalId = 1, Fecha = new DateTime(2026, 1, 20, 9, 0, 0, DateTimeKind.Utc) },
+            new Prescripcion { Id = 3, ConsultaMedicaId = 1, PacienteId = 1, ProfesionalId = 99, Fecha = new DateTime(2026, 1, 25, 9, 0, 0, DateTimeKind.Utc) });
+        var otro = await _context.Profesionales.FirstAsync();
+        _context.Profesionales.Add(new Profesional { Id = 99, Nombre = "Otro", Apellido = "Médico", Matricula = "MP-99", EspecialidadId = otro.EspecialidadId, Activo = true });
+        await _context.SaveChangesAsync();
+        _usuarioActual.Rol = Vitalis.Domain.Constants.Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        var recetas = await _service.ObtenerMisRecientesAsync();
+
+        recetas.Select(r => r.Id).Should().Equal(2, 1);
+    }
+
+    [Fact]
+    public async Task MisRecientes_Sin_Ficha_Profesional_Devuelve_Vacio()
+    {
+        _usuarioActual.Rol = Vitalis.Domain.Constants.Roles.Medico;
+        _usuarioActual.ProfesionalId = null;
+
+        (await _service.ObtenerMisRecientesAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Leer_Las_Recetas_De_Un_Paciente_Queda_Registrado_Y_Las_Recientes_No()
+    {
+        _usuarioActual.Rol = Vitalis.Domain.Constants.Roles.Medico;
+        _usuarioActual.ProfesionalId = 1;
+
+        await _service.ObtenerMisRecientesAsync();
+        (await _context.Auditorias.CountAsync(a => a.Accion == "CONSULTAR")).Should().Be(0, "la lista propia no abre la historia de nadie");
+
+        await _service.ObtenerPorPacienteAsync(1);
+        (await _context.Auditorias.CountAsync(a => a.Accion == "CONSULTAR" && a.Tabla == "prescripciones" && a.ClavePrimaria == "1")).Should().Be(1);
+    }
 }

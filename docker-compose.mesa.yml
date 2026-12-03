@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# Vitalis para la mesa del 14 de diciembre.
+#
+# Es el docker-compose.yml de siempre, con cuatro cambios:
+#   - Correo real por ZeptoMail, con un remitente por sector
+#     (recepcion@ para turnos, medicos@ para consultas y recetas).
+#   - Los enlaces de los correos apuntan al sitio publicado.
+#   - Contenedores con nombre propio (vitalis-mesa-*), con su propia base:
+#     no se mezcla con instalaciones anteriores ni con la base de desarrollo.
+#   - Con --profile publico, un túnel de Cloudflare publica el sitio en
+#     https://demo.vitalis-salud.com sin abrir ningún puerto de la notebook.
+#
+# Los valores secretos van en mesa.env (no se sube a git). Ver mesa.env.example.
+#
+# Levantar (desde la carpeta vitalis), solo local en http://localhost:8080:
+#   docker compose -p vitalis-mesa -f docker-compose.yml -f docker-compose.mesa.yml --env-file mesa.env up -d --build
+# Publicar en internet (mismo comando con el perfil):
+#   docker compose -p vitalis-mesa -f docker-compose.yml -f docker-compose.mesa.yml --env-file mesa.env --profile publico up -d
+# Cortar la publicación y dejar todo andando en local:
+#   docker compose -p vitalis-mesa -f docker-compose.yml -f docker-compose.mesa.yml --env-file mesa.env stop tunel
+# ---------------------------------------------------------------------------
+
+services:
+  db:
+    container_name: vitalis-mesa-db
+
+  api:
+    container_name: vitalis-mesa-api
+    environment:
+      Notificaciones__ModoPrueba: ${CORREO_MODO_PRUEBA:-false}
+      Notificaciones__Host: ${SMTP_HOST:-smtp.zeptomail.com}
+      Notificaciones__Puerto: ${SMTP_PUERTO:-587}
+      Notificaciones__Usuario: ${SMTP_USUARIO:-emailapikey}
+      Notificaciones__Password: ${SMTP_PASSWORD:-}
+      Notificaciones__RemitenteEmail: no-responder@vitalis-salud.com
+      Notificaciones__RemitenteNombre: Vitalis
+      Notificaciones__Remitentes__Recepcion__Email: recepcion@vitalis-salud.com
+      Notificaciones__Remitentes__Medicos__Email: medicos@vitalis-salud.com
+      # Los pacientes de demostración usan el dominio ficticio email.com: sus
+      # correos no salen a internet. Los reales (portal) sí.
+      Notificaciones__RedirigirSoloDominios: email.com,vitalis.local
+      Seguridad__UrlFrontend: ${URL_FRONTEND:-https://demo.vitalis-salud.com}
+
+  frontend:
+    container_name: vitalis-mesa-frontend
+
+  tunel:
+    image: cloudflare/cloudflared:2026.10.7
+    container_name: vitalis-mesa-tunel
+    profiles: [publico]
+    command: tunnel --no-autoupdate run
+    environment:
+      # Token del túnel "vitalis-mesa" (Cloudflare Zero Trust → Networks → Tunnels),
+      # con el nombre demo.vitalis-salud.com apuntando a http://frontend:80.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - frontend

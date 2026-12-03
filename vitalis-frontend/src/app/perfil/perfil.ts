@@ -30,6 +30,12 @@ export class PerfilComponent implements OnInit {
 
   constructor(private authService: AuthService) {}
 
+  nombreRol(rol?: string): string {
+    if (!rol) return '';
+    const nombres: Record<string, string> = { Medico: 'Médico', Facturacion: 'Facturación' };
+    return nombres[rol] ?? rol;
+  }
+
   ngOnInit() {
     this.authService.obtenerPerfil().subscribe({
       next: p => this.perfil = p,

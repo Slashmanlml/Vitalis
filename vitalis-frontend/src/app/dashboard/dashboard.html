@@ -55,77 +55,77 @@
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
         <span>Inicio</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Medico' || rolUsuario === 'Recepcionista' || rolUsuario === 'Facturacion'" routerLink="/dashboard/pacientes" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('pacientes')" routerLink="/dashboard/pacientes" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         <span>Pacientes</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Recepcionista' || rolUsuario === 'Medico'" routerLink="/dashboard/turnos" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('turnos')" routerLink="/dashboard/turnos" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>Turnos y agenda</span>
+        <span>{{ esMedico ? 'Mi agenda' : 'Turnos y agenda' }}</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Recepcionista' || rolUsuario === 'Medico'" routerLink="/dashboard/sala-espera" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('sala-espera')" routerLink="/dashboard/sala-espera" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span>Sala de espera</span>
+        <span>{{ esMedico ? 'Mis pacientes de hoy' : 'Sala de espera' }}</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Medico'" routerLink="/dashboard/historia-clinica" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('historia-clinica')" routerLink="/dashboard/historia-clinica" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         <span>Historia clínica</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Medico'" routerLink="/dashboard/prescripciones" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('prescripciones')" routerLink="/dashboard/prescripciones" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
-        <span>Prescripciones</span>
+        <span>Recetas</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Recepcionista' || rolUsuario === 'Medico'" routerLink="/dashboard/bloqueos" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('bloqueos')" routerLink="/dashboard/bloqueos" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span>Bloquear agenda</span>
       </a>
       </div>
-      <div class="menu-grupo" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Facturacion'">
+      <div class="menu-grupo" *ngIf="puede('facturacion')">
         <span class="menu-grupo-titulo">Administración</span>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Facturacion'" routerLink="/dashboard/facturacion" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('facturacion')" routerLink="/dashboard/facturacion" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
         <span>Facturación</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Facturacion'" routerLink="/dashboard/liquidaciones" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('liquidaciones')" routerLink="/dashboard/liquidaciones" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
         <span>Liquidaciones</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Facturacion'" routerLink="/dashboard/prestaciones" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('prestaciones')" routerLink="/dashboard/prestaciones" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         <span>Prestaciones</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador'" routerLink="/dashboard/reportes" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('reportes')" routerLink="/dashboard/reportes" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><line x1="18" y1="12" x2="18" y2="17"/><line x1="12" y1="12" x2="12" y2="17"/><line x1="6" y1="12" x2="6" y2="17"/></svg>
         <span>Reportes</span>
       </a>
       </div>
       <div class="menu-grupo">
         <span class="menu-grupo-titulo">Catálogos y sistema</span>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Recepcionista' || rolUsuario === 'Facturacion'" routerLink="/dashboard/profesionales" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('profesionales')" routerLink="/dashboard/profesionales" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
         <span>Médicos</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Medico'" routerLink="/dashboard/medicamentos" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('medicamentos')" routerLink="/dashboard/medicamentos" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m19 14-7 7-7-7a5 5 0 0 1 7-7 5 5 0 0 1 7 7Z"/><path d="M12 7v14"/></svg>
         <span>Medicamentos</span>
       </a>
-        <a class="menu-item" routerLink="/dashboard/obras-sociales" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('obras-sociales')" routerLink="/dashboard/obras-sociales" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         <span>Obras sociales</span>
       </a>
-        <a class="menu-item" routerLink="/dashboard/especialidades" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('especialidades')" routerLink="/dashboard/especialidades" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Especialidades</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador'" routerLink="/dashboard/usuarios" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('usuarios')" routerLink="/dashboard/usuarios" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span>Usuarios</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador'" routerLink="/dashboard/auditorias" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('auditorias')" routerLink="/dashboard/auditorias" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-        <span>Auditorías</span>
+        <span>Trazabilidad y seguridad</span>
       </a>
-        <a class="menu-item" *ngIf="rolUsuario === 'Administrador' || rolUsuario === 'Recepcionista' || rolUsuario === 'Medico'" routerLink="/dashboard/notificaciones" routerLinkActive="active">
+        <a class="menu-item" *ngIf="puede('notificaciones')" routerLink="/dashboard/notificaciones" routerLinkActive="active">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
         <span>Notificaciones</span>
       </a>
@@ -174,12 +174,13 @@
       <ng-container *ngIf="!cargando && veAgenda">
 
         <div class="panel-encabezado">
-          <h2>Actividad de hoy</h2>
-          <a class="ver-agenda" routerLink="/dashboard/turnos">Ver agenda completa</a>
+          <h2>{{ esMedico ? 'Mi jornada' : 'Actividad de hoy' }}</h2>
+          <a class="ver-agenda" *ngIf="!esMedico" routerLink="/dashboard/turnos">Ver agenda completa</a>
+          <a class="ver-agenda" *ngIf="esMedico" routerLink="/dashboard/sala-espera">Ir a mis pacientes de hoy</a>
         </div>
 
         <!-- Aviso accionable: sólo aparece si hay algo que hacer. -->
-        <div class="aviso-accion" *ngIf="pendientesHoy > 0">
+        <div class="aviso-accion" *ngIf="!esMedico && pendientesHoy > 0">
           <span class="aviso-icono" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           </span>
@@ -202,7 +203,7 @@
 
           <section class="tarjeta">
             <header class="tarjeta-header">
-              <h3>Próximos turnos</h3>
+              <h3>{{ esMedico ? 'Mis próximos pacientes' : 'Próximos turnos' }}</h3>
               <span class="tarjeta-sub" *ngIf="proximos.length">Lo que viene hoy</span>
             </header>
 
@@ -214,6 +215,8 @@
                   <em>{{ t.profesional }}</em>
                 </span>
                 <span class="estado" [ngClass]="t.clase">{{ t.estado }}</span>
+                <a class="proximo-accion" *ngIf="t.atendible && t.id"
+                   [routerLink]="['/dashboard/atencion', t.id]">Atender</a>
               </li>
             </ul>
             <ng-template #sinProximos>
@@ -225,7 +228,32 @@
             </ng-template>
           </section>
 
-          <section class="tarjeta">
+          <section class="tarjeta" *ngIf="esMedico">
+            <header class="tarjeta-header">
+              <h3>Accesos rápidos</h3>
+              <span class="tarjeta-sub">Lo que usás en la consulta</span>
+            </header>
+            <nav class="accesos-medico" aria-label="Accesos de la médica">
+              <a routerLink="/dashboard/sala-espera">
+                <strong>Mis pacientes de hoy</strong>
+                <span>Llamá al siguiente y abrí la atención.</span>
+              </a>
+              <a routerLink="/dashboard/historia-clinica">
+                <strong>Historia clínica</strong>
+                <span>Consultas, alergias y antecedentes de un paciente.</span>
+              </a>
+              <a routerLink="/dashboard/prescripciones">
+                <strong>Recetas</strong>
+                <span>Tus últimas recetas y las de cada paciente.</span>
+              </a>
+              <a routerLink="/dashboard/bloqueos">
+                <strong>Bloquear mi agenda</strong>
+                <span>Vacaciones, congresos o ausencias.</span>
+              </a>
+            </nav>
+          </section>
+
+          <section class="tarjeta" *ngIf="!esMedico">
             <header class="tarjeta-header">
               <h3>Carga por profesional</h3>
               <span class="tarjeta-sub" *ngIf="cargaHoy.length">Turnos de hoy</span>
@@ -247,6 +275,7 @@
       </ng-container>
     </ng-container>
 
+    <app-migas></app-migas>
     <router-outlet></router-outlet>
   </main>
 </div>

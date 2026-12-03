@@ -19,6 +19,12 @@ public interface IRelojClinica
     /// <summary>Convierte un instante UTC a la hora local de la clínica.</summary>
     DateTime AHoraDeLaClinica(DateTime instanteUtc);
 
+    /// <summary>
+    /// Convierte una hora de la clínica (la de un horario de la agenda, como
+    /// "jueves 09:30") al instante UTC con el que se guarda el turno.
+    /// </summary>
+    DateTime DesdeHoraDeLaClinica(DateTime horaClinica);
+
     /// <summary>Identificador de la zona horaria en uso, para diagnóstico.</summary>
     string ZonaHoraria { get; }
 }

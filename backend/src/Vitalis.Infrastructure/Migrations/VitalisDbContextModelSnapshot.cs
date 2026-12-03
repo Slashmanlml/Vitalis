@@ -310,6 +310,9 @@ namespace Vitalis.Infrastructure.Migrations
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("ObraSocialId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Observaciones")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -320,9 +323,17 @@ namespace Vitalis.Infrastructure.Migrations
                     b.Property<decimal>("Total")
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<int?>("TurnoId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("ObraSocialId");
+
                     b.HasIndex("PacienteId");
+
+                    b.HasIndex("TurnoId")
+                        .IsUnique();
 
                     b.ToTable("facturas", (string)null);
                 });
@@ -595,6 +606,9 @@ namespace Vitalis.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("Cantidad")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Dosis")
                         .IsRequired()
@@ -954,13 +968,27 @@ namespace Vitalis.Infrastructure.Migrations
 
             modelBuilder.Entity("Vitalis.Domain.Entities.Factura", b =>
                 {
+                    b.HasOne("Vitalis.Domain.Entities.ObraSocial", "ObraSocial")
+                        .WithMany()
+                        .HasForeignKey("ObraSocialId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Vitalis.Domain.Entities.Paciente", "Paciente")
                         .WithMany()
                         .HasForeignKey("PacienteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Vitalis.Domain.Entities.Turno", "Turno")
+                        .WithMany()
+                        .HasForeignKey("TurnoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ObraSocial");
+
                     b.Navigation("Paciente");
+
+                    b.Navigation("Turno");
                 });
 
             modelBuilder.Entity("Vitalis.Domain.Entities.FacturaDetalle", b =>

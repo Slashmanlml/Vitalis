@@ -62,4 +62,14 @@ public class UsuariosController : ControllerBase
         if (!resultado) return NotFound(new { mensaje = "Usuario no encontrado." });
         return Ok(new { mensaje = "Usuario desactivado correctamente." });
     }
+
+    [HttpPut("{id}/reactivar")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Reactivar(int id)
+    {
+        var resultado = await _usuarioService.ReactivarAsync(id);
+        if (!resultado) return NotFound(new { mensaje = "Usuario no encontrado." });
+        return Ok(new { mensaje = "Usuario reactivado correctamente." });
+    }
 }
