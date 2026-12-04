@@ -17,7 +17,7 @@ import { Turno } from '../models/turno.model';
 import { ConsultaMedica, Antecedente, Alergia } from '../models/consulta.model';
 import { Prescripcion } from '../models/prescripcion.model';
 import { ObraSocial } from '../models/obra-social.model';
-import { rolActual } from '../utils/permisos';
+import { rolActual, puedeEditar } from '../utils/permisos';
 import { puedeVer } from '../utils/accesos';
 import { nivelSeveridad } from '../utils/alergias';
 
@@ -72,6 +72,9 @@ export class PacienteFichaComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private migas: MigasService
   ) {}
+
+  /** Los datos filiatorios los cambia recepción (el servidor lo exige). */
+  readonly puedeEditarDatos = puedeEditar('pacientes');
 
   get esMedico(): boolean {
     return rolActual() === 'Medico';

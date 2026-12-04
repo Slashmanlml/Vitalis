@@ -24,7 +24,8 @@ export type RecursoDeCatalogo =
   | 'especialidades'
   | 'obras-sociales'
   | 'medicamentos'
-  | 'prestaciones';
+  | 'prestaciones'
+  | 'pacientes';
 
 const ROLES_CON_ESCRITURA: Record<RecursoDeCatalogo, string[]> = {
   'profesionales':   ['Administrador'],
@@ -32,7 +33,10 @@ const ROLES_CON_ESCRITURA: Record<RecursoDeCatalogo, string[]> = {
   'obras-sociales':  ['Administrador'],
   'medicamentos':    ['Administrador'],
   // Las prestaciones son el catálogo de precios: también las mantiene facturación.
-  'prestaciones':    ['Administrador', 'Facturacion']
+  'prestaciones':    ['Administrador', 'Facturacion'],
+  // El fichero lo mantiene recepción (PacientesController: Admin y Recepcionista).
+  // Médica y facturación lo consultan (03/12).
+  'pacientes':       ['Administrador', 'Recepcionista']
 };
 
 /** Rol del usuario autenticado, o cadena vacía si no hay sesión válida. */

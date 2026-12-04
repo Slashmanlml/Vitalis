@@ -12,6 +12,7 @@ import { Paciente, CrearPaciente, EditarPaciente } from '../models/paciente.mode
 import { ObraSocial } from '../models/obra-social.model';
 import { ToastService } from '../services/toast.service';
 import { fechaLocalISO } from '../utils/fechas';
+import { puedeEditar } from '../utils/permisos';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -25,6 +26,8 @@ import { fechaLocalISO } from '../utils/fechas';
   styleUrls: ['./pacientes.css']
 })
 export class PacientesComponent implements OnInit {
+  /** Solo recepción y administración dan de alta, editan o dan de baja. */
+  readonly puedeEditarFichero = puedeEditar('pacientes');
   readonly formatearDni = formatearDni;
   pacientes: Paciente[] = [];
   filteredPacientes: Paciente[] = [];
