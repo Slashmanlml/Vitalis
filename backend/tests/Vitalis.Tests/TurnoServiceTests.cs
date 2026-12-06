@@ -474,7 +474,7 @@ public class TurnoServiceTests
     private DateTime ProximoDiaHabilUtcALas(int horaUtc, int minutoUtc)
     {
         var fecha = DateTime.UtcNow.Date.AddDays(2).AddHours(horaUtc).AddMinutes(minutoUtc);
-        while (_reloj.AHoraDeLaClinica(fecha).DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        while (!Vitalis.Domain.Constants.AgendaClinica.EsDiaDeAtencion(_reloj.AHoraDeLaClinica(fecha)))
         {
             fecha = fecha.AddDays(1);
         }
@@ -484,7 +484,7 @@ public class TurnoServiceTests
     private static DateTime ProximoHorarioLaboralValido()
     {
         var fecha = DateTime.Now.Date.AddDays(2).AddHours(12);
-        while (fecha.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        while (!Vitalis.Domain.Constants.AgendaClinica.EsDiaDeAtencion(fecha))
         {
             fecha = fecha.AddDays(1);
         }

@@ -30,3 +30,6 @@
   .modal-footer { flex-direction: column-reverse; }
   .modal-footer button { width: 100%; justify-content: center; }
 }
+
+/* Mismo buscador que el fichero de pacientes. */
+.buscador-catalogo { flex: 1; max-width: 560px; }

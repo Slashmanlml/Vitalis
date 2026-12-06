@@ -89,88 +89,97 @@
   </div>
 </div>
 
-<!-- Modal -->
+<!-- Modal: entra entero a 1366 × 768 (una fila por grupo en grilla de 4 columnas, foto compacta arriba). -->
 <div class="modal-overlay" *ngIf="showModal" (click)="cerrarModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
+  <div class="modal-content modal-paciente" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-paciente">
     <div class="modal-header">
-      <h2>{{ editMode ? 'Editar paciente' : 'Nuevo paciente' }}</h2>
-      <button class="btn-close" (click)="cerrarModal()">&times;</button>
+      <h2 id="titulo-modal-paciente">{{ editMode ? 'Editar paciente' : 'Nuevo paciente' }}</h2>
+      <button class="btn-close" aria-label="Cerrar" (click)="cerrarModal()">&times;</button>
     </div>
     <div class="modal-body">
       <div class="photo-upload-section">
         <div class="photo-preview-container">
-          <img *ngIf="form.fotoUrl" [src]="form.fotoUrl | archivoSeguro | async" class="photo-preview" />
+          <img *ngIf="form.fotoUrl" [src]="form.fotoUrl | archivoSeguro | async" class="photo-preview" alt="Foto del paciente" />
           <div *ngIf="!form.fotoUrl" class="photo-placeholder">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </div>
         </div>
         <div class="photo-upload-controls">
           <label class="btn-file-upload">
-            Seleccionar foto
+            {{ form.fotoUrl ? 'Cambiar foto' : 'Agregar foto' }}
             <input type="file" (change)="onFileSelected($event)" accept="image/*" style="display: none;" />
           </label>
-          <span class="photo-upload-help">Formatos permitidos: JPG, PNG, WEBP. Máx 5MB.</span>
+          <span class="photo-upload-help">Opcional. JPG, PNG o WEBP de hasta 5 MB.</span>
         </div>
       </div>
 
-      <div class="form-row">
+      <h3 class="form-seccion">Identidad</h3>
+      <div class="form-grid-4">
         <div class="form-group">
-          <label>Nombre *</label>
-          <input type="text" [(ngModel)]="form.nombre" (blur)="markFieldTouched('nombre')" [class.input-invalid]="isFieldInvalid('nombre')" />
+          <label for="pac-nombre">Nombre *</label>
+          <input id="pac-nombre" type="text" [(ngModel)]="form.nombre" (blur)="markFieldTouched('nombre')" [class.input-invalid]="isFieldInvalid('nombre')" placeholder="Ej.: Carolina" />
           <span class="error-message" *ngIf="isFieldInvalid('nombre')">{{ getFieldError('nombre') }}</span>
         </div>
         <div class="form-group">
-          <label>Apellido *</label>
-          <input type="text" [(ngModel)]="form.apellido" (blur)="markFieldTouched('apellido')" [class.input-invalid]="isFieldInvalid('apellido')" />
+          <label for="pac-apellido">Apellido *</label>
+          <input id="pac-apellido" type="text" [(ngModel)]="form.apellido" (blur)="markFieldTouched('apellido')" [class.input-invalid]="isFieldInvalid('apellido')" placeholder="Ej.: Acosta" />
           <span class="error-message" *ngIf="isFieldInvalid('apellido')">{{ getFieldError('apellido') }}</span>
         </div>
-      </div>
-      <div class="form-row">
         <div class="form-group">
-          <label>DNI *</label>
-          <input type="text" [(ngModel)]="form.dni" (blur)="markFieldTouched('dni')" [disabled]="editMode" [class.input-invalid]="isFieldInvalid('dni')" />
+          <label for="pac-dni">DNI *</label>
+          <input id="pac-dni" type="text" inputmode="numeric" [(ngModel)]="form.dni" (blur)="markFieldTouched('dni')" [disabled]="editMode" [class.input-invalid]="isFieldInvalid('dni')" placeholder="Ej.: 30111222" />
+          <span class="field-hint" *ngIf="editMode">El DNI no se cambia: identifica al paciente.</span>
           <span class="error-message" *ngIf="isFieldInvalid('dni')">{{ getFieldError('dni') }}</span>
         </div>
         <div class="form-group">
-          <label>Fecha de nacimiento *</label>
-          <input type="date" [max]="hoy" [(ngModel)]="form.fechaNacimiento" (blur)="markFieldTouched('fechaNacimiento')" [disabled]="editMode" [class.input-invalid]="isFieldInvalid('fechaNacimiento')" />
+          <label for="pac-nacimiento">Fecha de nacimiento *</label>
+          <input id="pac-nacimiento" type="date" [max]="hoy" [(ngModel)]="form.fechaNacimiento" (blur)="markFieldTouched('fechaNacimiento')" [disabled]="editMode" [class.input-invalid]="isFieldInvalid('fechaNacimiento')" />
+          <span class="field-hint" *ngIf="editMode">No se cambia una vez cargada.</span>
           <span class="error-message" *ngIf="isFieldInvalid('fechaNacimiento')">{{ getFieldError('fechaNacimiento') }}</span>
         </div>
       </div>
-      <div class="form-row">
+
+      <h3 class="form-seccion">Contacto</h3>
+      <div class="form-grid-4">
         <div class="form-group">
-          <label>Teléfono</label>
-          <input type="text" [(ngModel)]="form.telefono" (blur)="markFieldTouched('telefono')" [class.input-invalid]="isFieldInvalid('telefono')" />
+          <label for="pac-telefono">Teléfono</label>
+          <input id="pac-telefono" type="tel" [(ngModel)]="form.telefono" (blur)="markFieldTouched('telefono')" [class.input-invalid]="isFieldInvalid('telefono')" placeholder="Ej.: 3764 555555" />
           <span class="error-message" *ngIf="isFieldInvalid('telefono')">{{ getFieldError('telefono') }}</span>
         </div>
         <div class="form-group">
-          <label>Email</label>
-          <input type="email" [(ngModel)]="form.email" (blur)="markFieldTouched('email')" [class.input-invalid]="isFieldInvalid('email')" />
+          <label for="pac-correo">Correo electrónico</label>
+          <input id="pac-correo" type="email" [(ngModel)]="form.email" (blur)="markFieldTouched('email')" [class.input-invalid]="isFieldInvalid('email')" placeholder="Ej.: ana@correo.com" />
           <span class="error-message" *ngIf="isFieldInvalid('email')">{{ getFieldError('email') }}</span>
         </div>
+        <div class="form-group campo-doble">
+          <label for="pac-direccion">Dirección</label>
+          <input id="pac-direccion" type="text" [(ngModel)]="form.direccion" placeholder="Ej.: Bolívar 101, Posadas" />
+        </div>
       </div>
-      <div class="form-group">
-        <label>Dirección</label>
-        <input type="text" [(ngModel)]="form.direccion" />
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Obra social</label>
-          <select [(ngModel)]="form.obraSocialId" (change)="markFieldTouched('numeroAfiliado')">
-            <option [ngValue]="undefined">Sin cobertura (turnos como Particular)</option>
+
+      <h3 class="form-seccion">Cobertura</h3>
+      <div class="form-grid-4">
+        <div class="form-group campo-doble">
+          <label for="pac-obra-social">Obra social</label>
+          <select id="pac-obra-social" [(ngModel)]="form.obraSocialId" (change)="markFieldTouched('numeroAfiliado')">
+            <option [ngValue]="undefined">Particular (sin cobertura)</option>
             <option *ngFor="let os of obrasSociales" [ngValue]="os.id">{{ os.nombre }}</option>
           </select>
-          <span class="field-hint" *ngIf="!form.obraSocialId">Sus turnos se registrarán como Particular.</span>
+          <span class="field-hint" *ngIf="!form.obraSocialId">Sus turnos se registran como Particular.</span>
         </div>
-        <div class="form-group">
-          <label>N° afiliado {{ requiereNumeroAfiliado() ? '*' : '' }}</label>
-          <input type="text" [(ngModel)]="form.numeroAfiliado" (blur)="markFieldTouched('numeroAfiliado')"
-                 [class.input-invalid]="isFieldInvalid('numeroAfiliado')" />
+        <div class="form-group campo-doble">
+          <label for="pac-afiliado">N.º de afiliado {{ requiereNumeroAfiliado() ? '*' : '' }}</label>
+          <input id="pac-afiliado" type="text" [(ngModel)]="form.numeroAfiliado" (blur)="markFieldTouched('numeroAfiliado')"
+                 [class.input-invalid]="isFieldInvalid('numeroAfiliado')" [disabled]="!form.obraSocialId"
+                 [placeholder]="form.obraSocialId ? 'Ej.: 123456789' : 'No corresponde'" />
           <span class="error-message" *ngIf="isFieldInvalid('numeroAfiliado')">{{ getFieldError('numeroAfiliado') }}</span>
         </div>
       </div>
     </div>
     <div class="modal-footer">
+      <span class="falta-completar" *ngIf="!isFormValid() && camposFaltantes().length" role="status">
+        Para continuar falta: {{ camposFaltantes().join(', ') }}.
+      </span>
       <button class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
       <button class="btn-primary" (click)="guardar()" [disabled]="!isFormValid()">{{ editMode ? 'Guardar cambios' : 'Crear paciente' }}</button>
     </div>

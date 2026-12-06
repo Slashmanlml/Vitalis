@@ -205,10 +205,11 @@ public class TurnoService : ITurnoService
         // El mismo código con dos resultados distintos según dónde corriera.
         var horaClinica = _reloj.AHoraDeLaClinica(fechaHora);
 
-        // 1. Días laborales (Lunes a Viernes)
-        if (!AgendaClinica.EsDiaDeAtencion(horaClinica))
+        // 1. Días de atención: de lunes a viernes, salvo feriados.
+        var sinAtencion = AgendaClinica.MotivoSinAtencion(horaClinica);
+        if (sinAtencion != null)
         {
-            throw new ValidationException("No se pueden agendar turnos los fines de semana.");
+            throw new ValidationException(sinAtencion);
         }
 
         // 2. Horario de atención: el último turno empieza 19:30 y termina al cierre.
@@ -323,10 +324,11 @@ public class TurnoService : ITurnoService
         };
 
         var inicioDelDia = fecha.ToDateTime(TimeOnly.MinValue);
-        if (!AgendaClinica.EsDiaDeAtencion(inicioDelDia))
+        var motivoSinAtencion = AgendaClinica.MotivoSinAtencion(inicioDelDia);
+        if (motivoSinAtencion != null)
         {
             resultado.DiaDeAtencion = false;
-            resultado.Motivo = "Los sábados y domingos no hay atención.";
+            resultado.Motivo = motivoSinAtencion;
             return resultado;
         }
         resultado.DiaDeAtencion = true;

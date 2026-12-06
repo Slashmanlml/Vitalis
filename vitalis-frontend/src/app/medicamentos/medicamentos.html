@@ -14,32 +14,39 @@
     Solo lectura. La gestión de este catálogo corresponde a administración.
   </div>
 
-  <div class="barra-filtros">
-    <div class="campo-filtro campo-ancho">
-      <label for="buscar-medicamento">Buscar</label>
-      <input id="buscar-medicamento" type="text" placeholder="Nombre genérico o presentación..." [(ngModel)]="searchTerm" (input)="buscar()" />
+  <div class="filters-bar">
+    <div class="search-bar buscador-catalogo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" aria-label="Buscar medicamento" placeholder="Buscar por nombre genérico o presentación" [(ngModel)]="searchTerm" (input)="buscar()" />
     </div>
   </div>
 
   <div class="table-container">
     <p class="contador-resultados" *ngIf="medicamentos.length > 0">
-      {{ medicamentos.length }} {{ medicamentos.length === 1 ? 'medicamento' : 'medicamentos' }}
+      {{ medicamentos.length }} {{ medicamentos.length === 1 ? 'medicamento vigente' : 'medicamentos vigentes' }}
     </p>
     <table class="data-table">
       <thead>
-        <tr><th>Nombre genérico</th><th>Presentación</th><th>Estado</th><th *ngIf="puedeEditar">Acciones</th></tr>
+        <tr><th>Nombre genérico</th><th>Presentación</th><th *ngIf="puedeEditar">Acciones</th></tr>
       </thead>
       <tbody>
         <tr *ngFor="let m of medicamentos">
           <td><span class="cell-primary">{{ m.nombre }}</span></td>
-          <td>{{ m.presentacion || '-' }}</td>
-          <td class="nowrap"><span class="status-badge" [ngClass]="m.activo ? 'status-success' : 'status-danger'">{{ m.activo ? 'Activo' : 'Inactivo' }}</span></td>
+          <td>{{ m.presentacion || 'Sin presentación cargada' }}</td>
           <td *ngIf="puedeEditar" class="actions-cell">
-            <button class="btn-accion" [attr.aria-label]="'Editar ' + m.nombre" (click)="abrirEditar(m)">Editar</button>
-            <button *ngIf="m.activo" class="btn-accion btn-accion-danger" [attr.aria-label]="'Dar de baja ' + m.nombre" (click)="eliminar(m)">Dar de baja</button>
+            <button class="btn-icon" [title]="'Editar ' + m.nombre" [attr.aria-label]="'Editar ' + m.nombre" (click)="abrirEditar(m)">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button class="btn-icon btn-icon-danger" [title]="'Dar de baja ' + m.nombre" [attr.aria-label]="'Dar de baja ' + m.nombre" (click)="eliminar(m)">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
           </td>
         </tr>
-        <tr *ngIf="medicamentos.length === 0"><td [attr.colspan]="puedeEditar ? 4 : 3" class="empty-state">Todavía no hay medicamentos. Agregá el primero.</td></tr>
+        <tr *ngIf="medicamentos.length === 0">
+          <td [attr.colspan]="puedeEditar ? 3 : 2" class="empty-state">
+            {{ searchTerm.trim() ? 'Ningún medicamento coincide con "' + searchTerm.trim() + '".' : 'Todavía no hay medicamentos. Agregá el primero.' }}
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>

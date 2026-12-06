@@ -31,7 +31,7 @@
       <form (ngSubmit)="login()" novalidate class="campos">
         <div class="campo-grupo">
           <label for="email">Correo electrónico</label>
-          <input type="email" id="email" name="email" class="entrada" [class.invalido]="intentoEnviar && !email.trim()" [(ngModel)]="email" autocomplete="username" placeholder="nombre@gmail.com" [disabled]="isLoading">
+          <input type="email" id="email" name="email" class="entrada" [class.invalido]="intentoEnviar && !email.trim()" [(ngModel)]="email" autocomplete="username" placeholder="Ej.: nombre@correo.com" [disabled]="isLoading">
         </div>
 
         <div class="campo-grupo">
@@ -55,7 +55,8 @@
       <!-- Solo en desarrollo: en producción los usuarios de prueba no existen
            (ver Semilla:DatosDemo) y no tiene sentido publicar sus contraseñas. -->
       <p class="demo" *ngIf="mostrarCredencialesDemo">
-        Usuario de prueba para la demostración: <code>admin&#64;vitalis-salud.com</code> con la contraseña <code>Admin123!</code>
+        Para la demostración: <code>admin&#64;vitalis-salud.com</code><br>
+        con la contraseña <code>Admin123!</code>
       </p>
     </div>
   </main>

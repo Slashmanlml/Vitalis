@@ -12,6 +12,7 @@ import { Especialidad } from '../models/especialidad.model';
 import { Usuario } from '../models/usuario.model';
 import { ToastService } from '../services/toast.service';
 import { puedeEditar, rolActual } from '../utils/permisos';
+import { normalizar } from '../utils/busqueda';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -28,6 +29,16 @@ export class ProfesionalesComponent implements OnInit {
   puedeEditar = puedeEditar('profesionales');
   esAdmin = rolActual() === 'Administrador';
   profesionales: Profesional[] = [];
+  /** Buscador del listado: nombre, apellido, matrícula o especialidad, sin importar tildes. */
+  buscar = '';
+  get profesionalesFiltrados(): Profesional[] {
+    const palabras = normalizar(this.buscar).split(' ').filter(Boolean);
+    if (palabras.length === 0) return this.profesionales;
+    return this.profesionales.filter(p => {
+      const texto = normalizar(`${p.nombre} ${p.apellido} ${p.matricula} ${p.especialidadNombre}`);
+      return palabras.every(w => texto.includes(w));
+    });
+  }
   especialidades: Especialidad[] = [];
   usuariosPorEmail = new Map<string, Usuario>();
   showModal: boolean = false;

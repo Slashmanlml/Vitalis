@@ -5,6 +5,7 @@ import { PrestacionService } from '../services/prestacion.service';
 import { ToastService } from '../services/toast.service';
 import { Prestacion } from '../models/prestacion.model';
 import { puedeEditar } from '../utils/permisos';
+import { normalizar } from '../utils/busqueda';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -17,6 +18,16 @@ import { puedeEditar } from '../utils/permisos';
 export class PrestacionesComponent implements OnInit {
   puedeEditar = puedeEditar('prestaciones');
   prestaciones: Prestacion[] = [];
+  /** Buscador del listado: nombre o código, sin importar tildes. */
+  buscar = '';
+  get prestacionesFiltradas(): Prestacion[] {
+    const palabras = normalizar(this.buscar).split(' ').filter(Boolean);
+    if (palabras.length === 0) return this.prestaciones;
+    return this.prestaciones.filter(p => {
+      const texto = normalizar(`${p.nombre} ${p.codigo}`);
+      return palabras.every(w => texto.includes(w));
+    });
+  }
   showModal = false;
   editMode = false;
   selectedP: Prestacion | null = null;

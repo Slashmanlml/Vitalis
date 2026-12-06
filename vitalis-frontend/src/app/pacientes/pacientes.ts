@@ -176,6 +176,16 @@ export class PacientesComponent implements OnInit {
     this.touched[field] = true;
   }
 
+  /** Lo que falta o está mal, en palabras: el botón deshabilitado dice por qué (docs/31, regla 5). */
+  camposFaltantes(): string[] {
+    const rotulos: Record<string, string> = {
+      nombre: 'el nombre', apellido: 'el apellido', dni: 'el DNI',
+      fechaNacimiento: 'la fecha de nacimiento', email: 'un correo válido',
+      telefono: 'un teléfono válido', numeroAfiliado: 'el número de afiliado'
+    };
+    return Object.keys(rotulos).filter(c => !this.isFieldValid(c)).map(c => rotulos[c]);
+  }
+
   isFormValid(): boolean {
     return this.isFieldValid('nombre') &&
            this.isFieldValid('apellido') &&

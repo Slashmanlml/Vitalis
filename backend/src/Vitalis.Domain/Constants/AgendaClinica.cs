@@ -28,8 +28,31 @@ public static class AgendaClinica
 
     public static TimeSpan Duracion => TimeSpan.FromMinutes(MinutosPorTurno);
 
-    public static bool EsDiaDeAtencion(DateTime horaClinica) =>
-        horaClinica.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+    public static bool EsDiaDeAtencion(DateTime horaClinica) => MotivoSinAtencion(horaClinica) == null;
+
+    /// <summary>
+    /// Feriados nacionales en los que el consultorio no atiende (06/12). Antes
+    /// solo los conocía el generador de la demostración: recepción podía dar un
+    /// turno el lunes 7/12 (feriado puente) y el generador lo movía después a
+    /// otro día sin mirar si ese horario estaba libre (dos turnos a la misma
+    /// hora del mismo médico). Ahora la regla vive acá y la usan los dos.
+    /// </summary>
+    public static readonly IReadOnlySet<DateOnly> Feriados = new HashSet<DateOnly>
+    {
+        new(2026, 8, 17), new(2026, 10, 12), new(2026, 11, 23), new(2026, 12, 7),
+        new(2026, 12, 8), new(2026, 12, 25), new(2027, 1, 1), new(2027, 2, 15),
+        new(2027, 2, 16), new(2027, 3, 24), new(2027, 3, 25), new(2027, 3, 26)
+    };
+
+    /// <summary>Por qué ese día no hay atención, o null si se atiende.</summary>
+    public static string? MotivoSinAtencion(DateTime horaClinica)
+    {
+        if (horaClinica.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            return "Los sábados y domingos no hay atención.";
+        if (Feriados.Contains(DateOnly.FromDateTime(horaClinica)))
+            return "Es feriado: el consultorio no atiende.";
+        return null;
+    }
 
     public static bool EstaEnHorario(TimeSpan hora) => hora >= Apertura && hora <= UltimoInicio;
 

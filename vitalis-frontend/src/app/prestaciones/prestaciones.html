@@ -16,16 +16,23 @@
     Solo lectura. La gestión de este catálogo corresponde a administración o facturación.
   </div>
 
+  <div class="filters-bar">
+    <div class="search-bar buscador-catalogo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" aria-label="Buscar prestación" placeholder="Buscar por nombre o código" [(ngModel)]="buscar" />
+    </div>
+  </div>
+
   <div class="table-container">
-    <p class="contador-resultados" *ngIf="prestaciones.length > 0">
-      {{ prestaciones.length }} {{ prestaciones.length === 1 ? 'prestación' : 'prestaciones' }}
+    <p class="contador-resultados" *ngIf="prestacionesFiltradas.length > 0">
+      {{ prestacionesFiltradas.length }} {{ prestacionesFiltradas.length === 1 ? 'prestación' : 'prestaciones' }}
     </p>
     <table class="data-table">
       <thead>
         <tr><th>Nombre</th><th>Código</th><th>Importe base</th><th>Estado</th><th *ngIf="puedeEditar">Acciones</th></tr>
       </thead>
       <tbody>
-        <tr *ngFor="let p of prestaciones">
+        <tr *ngFor="let p of prestacionesFiltradas">
           <td><span class="cell-primary">{{ p.nombre }}</span></td>
           <td class="nowrap"><span class="badge-code">{{ p.codigo }}</span></td>
           <td class="num importe"><span class="cell-price">{{ formatearImporte(p.importeBase) }}</span></td>
@@ -35,7 +42,7 @@
             <button class="btn-icon btn-icon-danger" title="Eliminar" aria-label="Eliminar prestación" (click)="eliminar(p)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
           </td>
         </tr>
-        <tr *ngIf="prestaciones.length === 0"><td [attr.colspan]="puedeEditar ? 5 : 4" class="empty-state">Todavía no hay prestaciones. Agregá la primera.</td></tr>
+        <tr *ngIf="prestacionesFiltradas.length === 0"><td [attr.colspan]="puedeEditar ? 5 : 4" class="empty-state">{{ buscar.trim() ? 'Ninguna prestación coincide con "' + buscar.trim() + '".' : 'Todavía no hay prestaciones. Agregá la primera.' }}</td></tr>
       </tbody>
     </table>
   </div>

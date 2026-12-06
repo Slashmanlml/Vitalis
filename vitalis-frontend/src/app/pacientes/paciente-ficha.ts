@@ -20,6 +20,7 @@ import { ObraSocial } from '../models/obra-social.model';
 import { rolActual, puedeEditar } from '../utils/permisos';
 import { puedeVer } from '../utils/accesos';
 import { nivelSeveridad } from '../utils/alergias';
+import { formatearDni } from '../utils/busqueda';
 
 @Component({
   // Angular 22 usa OnPush por defecto. Esta pantalla guarda lo que llega del
@@ -72,6 +73,8 @@ export class PacienteFichaComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private migas: MigasService
   ) {}
+
+  readonly formatearDni = formatearDni;
 
   /** Los datos filiatorios los cambia recepción (el servidor lo exige). */
   readonly puedeEditarDatos = puedeEditar('pacientes');

@@ -109,4 +109,33 @@ public class TrazabilidadPorPacienteIntegrationTests : IClassFixture<TestFactory
 
         detalle!.PacienteId.Should().Be(ana);
     }
+
+    [Fact]
+    public async Task Renglones_y_pagos_de_una_factura_dicen_el_paciente_de_la_factura()
+    {
+        // 06/12: el mapeo de renglones y pagos daba un 500 (la navegación no se cargaba).
+        int pacienteId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<VitalisDbContext>();
+            var paciente = await ctx.Pacientes.OrderBy(p => p.Id).FirstAsync();
+            var prestacion = await ctx.Prestaciones.FirstAsync();
+            var factura = new Factura
+            {
+                PacienteId = paciente.Id, Fecha = DateTime.UtcNow, Estado = "Pendiente", Total = 100m,
+                Detalles = { new FacturaDetalle { PrestacionId = prestacion.Id, Cantidad = 1, PrecioUnitario = 100m, Subtotal = 100m } },
+                Pagos = { new Pago { Fecha = DateTime.UtcNow, MedioPago = "Efectivo", Importe = 50m } }
+            };
+            ctx.Facturas.Add(factura);
+            await ctx.SaveChangesAsync();
+            pacienteId = paciente.Id;
+        }
+        var admin = await AdminAsync();
+
+        var renglones = await admin.GetFromJsonAsync<PaginaAuditoriaDto>("/api/Auditorias?tabla=factura_detalles&tamanio=200");
+        var pagos = await admin.GetFromJsonAsync<PaginaAuditoriaDto>("/api/Auditorias?tabla=pagos&tamanio=200");
+
+        renglones!.Items.Should().Contain(a => a.PacienteId == pacienteId);
+        pagos!.Items.Should().Contain(a => a.PacienteId == pacienteId);
+    }
 }

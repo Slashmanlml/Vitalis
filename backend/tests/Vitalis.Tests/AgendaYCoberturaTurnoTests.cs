@@ -65,7 +65,7 @@ public class AgendaYCoberturaTurnoTests
         var dia = DateOnly.FromDateTime(_reloj.AHoraDeLaClinica(DateTime.UtcNow)).AddDays(2);
         while (true)
         {
-            if (dia.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            if (AgendaClinica.EsDiaDeAtencion(dia.ToDateTime(TimeOnly.MinValue)))
             {
                 if (saltos == 0) return dia;
                 saltos--;
@@ -293,6 +293,25 @@ public class AgendaYCoberturaTurnoTests
         var nueve = d.Horarios.Single(h => h.Hora == "09:00");
         nueve.FechaHora.Should().Be(A(dia, 9, 0));
         nueve.FechaHora.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Fact]
+    public async Task Feriado_NoSeDanTurnos_YLaDisponibilidadDiceQueEsFeriado()
+    {
+        // El 25/12 cae viernes en 2026: día hábil, pero feriado.
+        var navidad = new DateOnly(2026, 12, 25);
+        AgendaClinica.EsDiaDeAtencion(navidad.ToDateTime(TimeOnly.MinValue)).Should().BeFalse();
+
+        var d = await _service.ObtenerDisponibilidadAsync(Gomez, navidad);
+        d.DiaDeAtencion.Should().BeFalse();
+        d.Motivo.Should().Contain("feriado");
+        d.Horarios.Should().BeEmpty();
+
+        if (navidad.ToDateTime(TimeOnly.MinValue) > _reloj.AHoraDeLaClinica(DateTime.UtcNow))
+        {
+            var act = () => Reservar(A(navidad, 10));
+            await act.Should().ThrowAsync<ValidationException>().WithMessage("*feriado*");
+        }
     }
 
     [Fact]

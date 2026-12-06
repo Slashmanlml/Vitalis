@@ -224,9 +224,14 @@ public class AuditoriasController : ControllerBase
                 "prescripciones" => await _context.Prescripciones.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.PacienteId),
                 "facturas" => await _context.Facturas.Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.PacienteId),
                 // Los renglones y los pagos llevan al paciente por su factura (06/12).
-                "factura_detalles" => await _context.FacturaDetalles.Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Factura.PacienteId),
-                "pagos" => await _context.Pagos.Where(pg => ids.Contains(pg.Id)).ToDictionaryAsync(pg => pg.Id, pg => pg.Factura.PacienteId),
-                "prescripcion_detalles" => await _context.PrescripcionDetalles.Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Prescripcion.PacienteId),
+                // Se proyecta en la consulta: el selector de ToDictionaryAsync corre en
+                // memoria, donde la navegación no está cargada (daba un 500, 06/12).
+                "factura_detalles" => await _context.FacturaDetalles.Where(d => ids.Contains(d.Id))
+                    .Select(d => new { d.Id, d.Factura.PacienteId }).ToDictionaryAsync(x => x.Id, x => x.PacienteId),
+                "pagos" => await _context.Pagos.Where(pg => ids.Contains(pg.Id))
+                    .Select(pg => new { pg.Id, pg.Factura.PacienteId }).ToDictionaryAsync(x => x.Id, x => x.PacienteId),
+                "prescripcion_detalles" => await _context.PrescripcionDetalles.Where(d => ids.Contains(d.Id))
+                    .Select(d => new { d.Id, d.Prescripcion.PacienteId }).ToDictionaryAsync(x => x.Id, x => x.PacienteId),
                 "alergias" => await _context.Alergias.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.PacienteId),
                 "antecedentes_clinicos" => await _context.AntecedentesClinicos.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.PacienteId),
                 _ => null

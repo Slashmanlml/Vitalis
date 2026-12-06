@@ -40,12 +40,8 @@ internal static class DemoConsultorio
     private const int MinutosPorTurno = 30;
     private const string CodigoParticular = AgendaClinica.CodigoParticular;
 
-    // Feriados nacionales del período (el consultorio no atiende).
-    private static readonly HashSet<DateOnly> Feriados = new()
-    {
-        new(2026, 8, 17), new(2026, 10, 12), new(2026, 11, 23), new(2026, 12, 7),
-        new(2026, 12, 8), new(2026, 12, 25), new(2027, 1, 1)
-    };
+    // Feriados: la misma lista que usa la agenda (AgendaClinica.Feriados).
+    private static IReadOnlySet<DateOnly> Feriados => AgendaClinica.Feriados;
 
     public static async Task EjecutarAsync(
         VitalisDbContext ctx, ILogger logger, IConfiguration? cfg, TimeZoneInfo zona, CancellationToken ct)
@@ -910,21 +906,55 @@ internal static class DemoConsultorio
         /// Los de pacientes de demostración que siguen abiertos pasan al lunes
         /// siguiente, a la misma hora.
         /// </summary>
+        /// <summary>
+        /// Mueve los turnos abiertos de pacientes de demostración que caen en un
+        /// día sin atención al siguiente día hábil, en el primer horario libre
+        /// para el médico y para el paciente desde la misma hora (06/12: antes los
+        /// movía a la misma hora sin mirar y quedaban dos turnos superpuestos).
+        /// También corrige superposiciones que hayan quedado de antes.
+        /// </summary>
         public async Task ReprogramarFinesDeSemanaAsync(CancellationToken ct)
         {
-            var abiertos = await _ctx.Turnos
-                .Where(t => t.Estado != EstadosTurno.Atendido && t.Estado != EstadosTurno.Cancelado
-                            && t.Paciente!.Email != null && t.Paciente.Email.EndsWith(DominioPacientesDemo))
+            var desde = Utc(_hoy, 0, 0);
+            var futuros = await _ctx.Turnos
+                .Include(t => t.Paciente)
+                .Where(t => t.Estado != EstadosTurno.Cancelado && t.FechaHora >= desde)
+                .OrderBy(t => t.Id)
                 .ToListAsync(ct);
+            bool EsDemo(Turno t) => t.Paciente?.Email != null && t.Paciente.Email.EndsWith(DominioPacientesDemo);
+            bool Abierto(Turno t) => t.Estado != EstadosTurno.Atendido && t.Estado != EstadosTurno.Ausente;
+
             var cambiados = 0;
-            foreach (var t in abiertos)
+            foreach (var t in futuros.Where(t => EsDemo(t) && Abierto(t)))
             {
                 var local = Local(t.FechaHora);
                 var dia = DateOnly.FromDateTime(local);
-                if (EsLaborable(dia)) continue;
-                while (!EsLaborable(dia)) dia = dia.AddDays(1);
-                t.FechaHora = Utc(dia, local.Hour, local.Minute);
-                Registrar(t, DateTime.UtcNow.AddDays(-1), CorreosDemo.Recepcion);
+                bool choca = futuros.Any(o => o.Id != t.Id && o.FechaHora == t.FechaHora
+                                              && (o.ProfesionalId == t.ProfesionalId || o.PacienteId == t.PacienteId)
+                                              && o.Id < t.Id);
+                if (EsLaborable(dia) && !choca) continue;
+
+                // Primer horario libre: mismo día (si es hábil) o siguientes, desde la misma hora.
+                DateTime? nuevo = null;
+                for (int k = 0; k < 15 && nuevo == null; k++)
+                {
+                    var d = dia.AddDays(k);
+                    if (!EsLaborable(d)) continue;
+                    foreach (var h in AgendaClinica.HorariosDelDia())
+                    {
+                        if (k == 0 && h < local.TimeOfDay) continue;
+                        var candidato = Utc(d, h.Hours, h.Minutes);
+                        if (candidato <= DateTime.UtcNow) continue;
+                        bool ocupado = futuros.Any(o => o.Id != t.Id && o.FechaHora == candidato
+                                                        && (o.ProfesionalId == t.ProfesionalId || o.PacienteId == t.PacienteId));
+                        bool bloqueado = _bloqueos.Any(b => b.ProfesionalId == t.ProfesionalId
+                                                            && candidato < b.FechaHoraFin && candidato + AgendaClinica.Duracion > b.FechaHoraInicio);
+                        if (!ocupado && !bloqueado) { nuevo = candidato; break; }
+                    }
+                }
+                if (nuevo == null) continue;
+                t.FechaHora = nuevo.Value;
+                Registrar(t, DateTime.UtcNow.AddMinutes(-5), CorreosDemo.Recepcion);
                 cambiados++;
             }
             if (cambiados > 0) await _ctx.SaveChangesAsync(ct);

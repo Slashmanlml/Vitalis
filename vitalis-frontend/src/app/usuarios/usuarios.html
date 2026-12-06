@@ -10,11 +10,16 @@
     </button>
   </div>
 
-  <div class="barra-filtros">
-    <div class="campo-filtro campo-ancho">
-      <label for="buscar-usuario">Buscar</label>
-      <input id="buscar-usuario" type="text" [(ngModel)]="buscar" (input)="aplicarFiltro()"
-             placeholder="Nombre, apellido, correo o rol..." />
+  <div class="filters-bar">
+    <div class="search-bar buscador-catalogo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" aria-label="Buscar usuario" [(ngModel)]="buscar" (input)="aplicarFiltro()"
+             placeholder="Buscar por nombre, correo o rol" />
+    </div>
+    <div class="estado-filters" role="group" aria-label="Filtrar por estado">
+      <button type="button" class="filter-btn" [class.active]="filtroEstado === 'activos'" [attr.aria-pressed]="filtroEstado === 'activos'" (click)="cambiarFiltro('activos')">Activos</button>
+      <button type="button" class="filter-btn" [class.active]="filtroEstado === 'inactivos'" [attr.aria-pressed]="filtroEstado === 'inactivos'" (click)="cambiarFiltro('inactivos')">Inactivos</button>
+      <button type="button" class="filter-btn" [class.active]="filtroEstado === 'todos'" [attr.aria-pressed]="filtroEstado === 'todos'" (click)="cambiarFiltro('todos')">Todos</button>
     </div>
   </div>
 
@@ -25,9 +30,7 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Nombre</th>
-          <th>Apellido</th>
-          <th>Correo</th>
+          <th>Usuario</th>
           <th>Rol</th>
           <th>Estado</th>
           <th>Acciones</th>
@@ -36,11 +39,17 @@
       <tbody>
         <tr *ngFor="let u of usuarios" [class.fila-inactiva]="!u.activo">
           <td>
-            <span class="cell-primary">{{ u.nombre }}</span>
-            <span class="badge-propia" *ngIf="esUsuarioActual(u)">Tu cuenta</span>
+            <div class="celda-usuario">
+              <div class="avatar-iniciales" aria-hidden="true">{{ u.nombre.charAt(0) }}{{ u.apellido.charAt(0) }}</div>
+              <div class="persona">
+                <span class="cell-primary">
+                  {{ u.apellido }}, {{ u.nombre }}
+                  <span class="badge-propia" *ngIf="esUsuarioActual(u)">Tu cuenta</span>
+                </span>
+                <span class="sub correo">{{ u.email }}</span>
+              </div>
+            </div>
           </td>
-          <td>{{ u.apellido }}</td>
-          <td class="cell-muted correo">{{ u.email }}</td>
           <td class="nowrap"><span class="badge-rol">{{ nombreRol(u.rol) }}</span></td>
           <td class="nowrap">
             <span class="status-badge" [ngClass]="u.activo ? 'status-success' : 'status-danger'">
@@ -48,20 +57,26 @@
             </span>
           </td>
           <td class="actions-cell">
-            <button class="btn-accion" [attr.aria-label]="'Editar a ' + u.nombre + ' ' + u.apellido" (click)="abrirEditar(u)">Editar</button>
-            <button class="btn-accion btn-accion-danger" *ngIf="u.activo && !esUsuarioActual(u)"
-                    [attr.aria-label]="'Desactivar a ' + u.nombre + ' ' + u.apellido" (click)="desactivar(u)">
-              Desactivar
+            <button class="btn-icon" [title]="'Editar a ' + u.nombre + ' ' + u.apellido" [attr.aria-label]="'Editar a ' + u.nombre + ' ' + u.apellido" (click)="abrirEditar(u)">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             </button>
-            <button class="btn-accion btn-accion-success" *ngIf="!u.activo"
+            <button class="btn-icon btn-icon-danger" *ngIf="u.activo && !esUsuarioActual(u)"
+                    [title]="'Desactivar a ' + u.nombre + ' ' + u.apellido"
+                    [attr.aria-label]="'Desactivar a ' + u.nombre + ' ' + u.apellido" (click)="desactivar(u)">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            </button>
+            <button class="btn-icon btn-icon-success" *ngIf="!u.activo"
+                    [title]="'Activar a ' + u.nombre + ' ' + u.apellido"
                     [attr.aria-label]="'Activar a ' + u.nombre + ' ' + u.apellido" (click)="activar(u)">
-              Activar
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             </button>
           </td>
         </tr>
         <tr *ngIf="usuarios.length === 0">
-          <td colspan="6" class="empty-state">
-            {{ buscar.trim() ? 'No hay usuarios que coincidan con el filtro.' : 'Todavía no hay usuarios. Creá el primero.' }}
+          <td colspan="4" class="empty-state">
+            {{ buscar.trim() ? 'Ningún usuario coincide con "' + buscar.trim() + '".'
+               : filtroEstado === 'inactivos' ? 'No hay usuarios desactivados.'
+               : 'Todavía no hay usuarios. Creá el primero.' }}
           </td>
         </tr>
       </tbody>
@@ -87,7 +102,7 @@
         <span class="error-message" *ngIf="isFieldInvalid('apellido')">{{ getFieldError('apellido') }}</span>
       </div>
       <div class="form-group">
-        <label>Email *</label>
+        <label>Correo electrónico *</label>
         <input type="email" [(ngModel)]="form.email" (blur)="markFieldTouched('email')" [class.input-invalid]="isFieldInvalid('email')" />
         <span class="error-message" *ngIf="isFieldInvalid('email')">{{ getFieldError('email') }}</span>
       </div>

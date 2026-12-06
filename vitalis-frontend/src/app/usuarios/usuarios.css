@@ -1,25 +1,32 @@
-.search-bar input:focus { border-color: var(--color-primary); }
-.cell-muted { color: var(--text-muted); }
 .badge-rol { background: var(--color-primary-bg); color: var(--color-primary); padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; }
 .badge-propia { background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color); padding: 1px 7px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-left: 6px; }
 .fila-inactiva td { opacity: .68; }
 
-.btn-accion {
-  padding: 4px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
-  background: var(--bg-primary); color: var(--text-primary);
-  font-family: var(--font-primary); font-size: .8rem; font-weight: 600; cursor: pointer;
+/* Mismo buscador y filtro de estado que el fichero de pacientes. */
+.buscador-catalogo { flex: 1; max-width: 560px; }
+.estado-filters { display: flex; gap: 4px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 4px; border-radius: 10px; }
+.filter-btn { padding: 8px 16px; border: none; background: transparent; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; color: var(--text-secondary); cursor: pointer; transition: var(--transition-fast); }
+.filter-btn:hover { color: var(--text-primary); background: var(--bg-secondary); }
+.filter-btn.active { background: var(--color-primary); color: var(--text-on-color); font-weight: 600; }
+
+/* Persona = iniciales + "Apellido, Nombre" + correo, como en pacientes y médicos. */
+.celda-usuario { display: flex; align-items: center; gap: 12px; }
+.avatar-iniciales {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-primary-bg); color: var(--color-primary);
+  border: 2px solid var(--border-color); font-weight: 600; font-size: 13px;
 }
-.btn-accion:hover { border-color: var(--color-primary); color: var(--color-primary); }
-.btn-accion-danger { color: var(--color-danger); }
-.btn-accion-danger:hover { border-color: var(--color-danger); color: var(--color-danger); }
-.btn-accion-success { color: var(--color-success); }
-.btn-accion-success:hover { border-color: var(--color-success); color: var(--color-success); }
+.persona { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.persona .sub { font-size: 0.8125rem; color: var(--text-muted); }
 
 /* Responsividad */
 @media (max-width: 768px) {
   .page-container { padding: 16px; gap: 16px; }
   .page-header { flex-direction: column; align-items: flex-start; gap: 12px; }
   .page-header .btn-primary { width: 100%; justify-content: center; }
+  .estado-filters { width: 100%; }
+  .filter-btn { flex: 1; text-align: center; padding: 8px 10px; }
 }
 
 @media (max-width: 480px) {

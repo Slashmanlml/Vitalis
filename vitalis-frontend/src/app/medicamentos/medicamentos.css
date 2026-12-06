@@ -15,20 +15,7 @@
   font-size: .84rem;
 }
 
-.btn-accion {
-  padding: 4px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-family: var(--font-primary);
-  font-size: .8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn-accion:hover { border-color: var(--color-primary); color: var(--color-primary); }
-.btn-accion-danger { color: var(--color-danger); }
-.btn-accion-danger:hover { border-color: var(--color-danger); color: var(--color-danger); }
+.buscador-catalogo { flex: 1; max-width: 560px; }
 
 /* Responsividad */
 @media (max-width: 768px) {

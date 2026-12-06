@@ -121,3 +121,6 @@
 .persona { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .persona .sub { font-size: 0.8125rem; color: var(--text-muted); }
 .badge-specialty { white-space: nowrap; }
+
+/* Mismo buscador que el fichero de pacientes. */
+.buscador-catalogo { flex: 1; max-width: 560px; }

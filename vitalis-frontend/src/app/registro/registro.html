@@ -68,7 +68,7 @@
               <div class="fila">
                 <div class="campo-grupo" data-campo="dni">
                   <label for="dni">DNI <span class="etiqueta-extra">sin puntos</span></label>
-                  <input id="dni" name="dni" class="entrada num" [class.invalido]="ver('dni')" [(ngModel)]="datos.dni" (blur)="tocar('dni')" inputmode="numeric" maxlength="10" placeholder="30111222" [disabled]="enviando" [attr.aria-invalid]="ver('dni')" aria-describedby="err-dni">
+                  <input id="dni" name="dni" class="entrada num" [class.invalido]="ver('dni')" [(ngModel)]="datos.dni" (blur)="tocar('dni')" inputmode="numeric" maxlength="10" placeholder="Ej.: 30111222" [disabled]="enviando" [attr.aria-invalid]="ver('dni')" aria-describedby="err-dni">
                   <span class="error-campo" id="err-dni" *ngIf="ver('dni')">{{ errorDe('dni') }}</span>
                 </div>
                 <div class="campo-grupo" data-campo="fechaNacimiento">
@@ -80,13 +80,13 @@
 
               <div class="campo-grupo" data-campo="email">
                 <label for="email">Correo electrónico</label>
-                <input id="email" name="email" type="email" class="entrada" [class.invalido]="ver('email')" [(ngModel)]="datos.email" (blur)="tocar('email')" maxlength="150" autocomplete="email" placeholder="nombre@gmail.com" [disabled]="enviando" [attr.aria-invalid]="ver('email')" aria-describedby="err-email">
+                <input id="email" name="email" type="email" class="entrada" [class.invalido]="ver('email')" [(ngModel)]="datos.email" (blur)="tocar('email')" maxlength="150" autocomplete="email" placeholder="Ej.: nombre@correo.com" [disabled]="enviando" [attr.aria-invalid]="ver('email')" aria-describedby="err-email">
                 <span class="error-campo" id="err-email" *ngIf="ver('email')">{{ errorDe('email') }}</span>
               </div>
 
               <div class="campo-grupo">
                 <label for="telefono">Teléfono <span class="etiqueta-extra">opcional</span></label>
-                <input id="telefono" name="telefono" type="tel" class="entrada" [(ngModel)]="datos.telefono" maxlength="50" autocomplete="tel" placeholder="3764 555555" [disabled]="enviando">
+                <input id="telefono" name="telefono" type="tel" class="entrada" [(ngModel)]="datos.telefono" maxlength="50" autocomplete="tel" placeholder="Ej.: 3764 555555" [disabled]="enviando">
               </div>
             </div>
           </fieldset>

@@ -14,7 +14,17 @@
     Solo lectura. La gestión de este catálogo corresponde a administración.
   </div>
 
+  <div class="filters-bar">
+    <div class="search-bar buscador-catalogo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" aria-label="Buscar médico" placeholder="Buscar por nombre, matrícula o especialidad" [(ngModel)]="buscar" />
+    </div>
+  </div>
+
   <div class="table-container">
+    <p class="contador-resultados" *ngIf="profesionalesFiltrados.length > 0">
+      {{ profesionalesFiltrados.length }} {{ profesionalesFiltrados.length === 1 ? 'médico' : 'médicos' }}
+    </p>
     <table class="data-table">
       <thead>
         <tr>
@@ -27,7 +37,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let p of profesionales">
+        <tr *ngFor="let p of profesionalesFiltrados">
           <td>
             <div class="doctor-name-cell">
               <img *ngIf="p.fotoUrl" [src]="p.fotoUrl | archivoSeguro | async" class="doctor-avatar-table" />
@@ -56,16 +66,18 @@
             </span>
           </td>
           <td *ngIf="puedeEditar" class="actions-cell">
-            <button class="btn-icon" title="Editar" (click)="abrirEditar(p)">
+            <button class="btn-icon" [title]="'Editar a ' + p.nombre + ' ' + p.apellido" [attr.aria-label]="'Editar a ' + p.nombre + ' ' + p.apellido" (click)="abrirEditar(p)">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             </button>
-            <button class="btn-icon btn-icon-danger" title="Eliminar" (click)="eliminar(p)">
+            <button class="btn-icon btn-icon-danger" [title]="'Eliminar a ' + p.nombre + ' ' + p.apellido" [attr.aria-label]="'Eliminar a ' + p.nombre + ' ' + p.apellido" (click)="eliminar(p)">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </td>
         </tr>
-        <tr *ngIf="profesionales.length === 0">
-          <td [attr.colspan]="(puedeEditar ? 5 : 4) + (esAdmin ? 1 : 0)" class="empty-state">No hay profesionales registrados</td>
+        <tr *ngIf="profesionalesFiltrados.length === 0">
+          <td [attr.colspan]="(puedeEditar ? 5 : 4) + (esAdmin ? 1 : 0)" class="empty-state">
+            {{ buscar.trim() ? 'Ningún médico coincide con "' + buscar.trim() + '".' : 'Todavía no hay médicos cargados. Agregá el primero.' }}
+          </td>
         </tr>
       </tbody>
     </table>

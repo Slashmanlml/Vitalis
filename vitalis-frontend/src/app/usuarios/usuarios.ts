@@ -64,16 +64,22 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
+  /** Mismo filtro de estado que el fichero de pacientes. */
+  filtroEstado: 'activos' | 'inactivos' | 'todos' = 'activos';
+
+  cambiarFiltro(estado: 'activos' | 'inactivos' | 'todos') {
+    this.filtroEstado = estado;
+    this.aplicarFiltro();
+  }
+
   aplicarFiltro() {
     const q = this.buscar.trim().toLowerCase();
-    if (!q) {
-      this.usuarios = [...this.todosUsuarios];
-      return;
-    }
     this.usuarios = this.todosUsuarios.filter(u =>
-      `${u.nombre} ${u.apellido}`.toLowerCase().includes(q)
-      || u.email.toLowerCase().includes(q)
-      || this.nombreRol(u.rol).toLowerCase().includes(q)
+      (this.filtroEstado === 'todos' || u.activo === (this.filtroEstado === 'activos'))
+      && (!q
+        || `${u.nombre} ${u.apellido}`.toLowerCase().includes(q)
+        || u.email.toLowerCase().includes(q)
+        || this.nombreRol(u.rol).toLowerCase().includes(q))
     );
   }
 
@@ -131,7 +137,7 @@ export class UsuariosComponent implements OnInit {
         if (this.form.apellido.trim().length < 2) return 'El apellido debe tener al menos 2 caracteres';
         return '';
       case 'email':
-        if (!this.form.email) return 'El email es requerido';
+        if (!this.form.email) return 'Escribí el correo electrónico';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) return 'Escribí un correo válido';
         return '';
       case 'rol':
