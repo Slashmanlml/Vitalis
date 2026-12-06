@@ -4,12 +4,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FacturaService } from '../services/factura.service';
 import { PrestacionService } from '../services/prestacion.service';
-import { CsvExportService } from '../services/csv-export.service';
 import { ToastService } from '../services/toast.service';
 import { Factura, CrearFactura, RegistrarPago, TurnoSinFacturar } from '../models/factura.model';
 import { Prestacion } from '../models/prestacion.model';
 import { PrintService } from '../services/print.service';
 import { fechaLocalISO } from '../utils/fechas';
+import { descargarXlsx } from '../utils/xlsx';
 import { normalizar } from '../utils/busqueda';
 
 interface ItemFactura { prestacionId: number; cantidad: number; }
@@ -62,7 +62,6 @@ export class FacturacionComponent implements OnInit {
     private facturaService: FacturaService,
     private prestacionService: PrestacionService,
     private printService: PrintService,
-    private csvExportService: CsvExportService,
     private toast: ToastService,
     private cdr: ChangeDetectorRef
   ) {}
@@ -90,9 +89,32 @@ export class FacturacionComponent implements OnInit {
     });
   }
 
-  get pendientesVisibles(): TurnoSinFacturar[] {
-    return this.verTodasPendientes ? this.sinFacturar : this.sinFacturar.slice(0, 8);
+  // Filtros de "Atenciones por facturar" (06/12): para hacer, por ejemplo,
+  // todas las de OSDE juntas. Se factura igual de a una, revisando cada una.
+  filtroCobertura = '';
+  filtroProfesional = '';
+  /** Al emitir, se abre sola la siguiente atención pendiente del filtro. */
+  seguirConLaSiguiente = true;
+
+  get coberturasPendientes(): string[] {
+    return [...new Set(this.sinFacturar.map(t => t.obraSocialNombre))].sort((a, b) => a.localeCompare(b, 'es'));
   }
+  get profesionalesPendientes(): string[] {
+    return [...new Set(this.sinFacturar.map(t => t.profesionalNombre))].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+  get pendientesFiltradas(): TurnoSinFacturar[] {
+    return this.sinFacturar.filter(t =>
+      (!this.filtroCobertura || t.obraSocialNombre === this.filtroCobertura) &&
+      (!this.filtroProfesional || t.profesionalNombre === this.filtroProfesional));
+  }
+  get pendientesVisibles(): TurnoSinFacturar[] {
+    const lista = this.pendientesFiltradas;
+    return this.verTodasPendientes ? lista : lista.slice(0, 8);
+  }
+
+  /** Prestaciones agrupadas para el desplegable: primero las consultas. */
+  get consultasCatalogo(): Prestacion[] { return this.prestaciones.filter(p => p.codigo.startsWith('CONS')); }
+  get practicasCatalogo(): Prestacion[] { return this.prestaciones.filter(p => !p.codigo.startsWith('CONS')); }
 
   aplicarFiltro() {
     const texto = normalizar(this.busqueda);
@@ -113,9 +135,11 @@ export class FacturacionComponent implements OnInit {
   facturar(t: TurnoSinFacturar) {
     this.atencion = t;
     this.observaciones = '';
-    // La consulta es lo que casi siempre se factura: se propone de entrada.
-    const consulta = this.prestaciones.find(p => p.codigo === 'CONS-GEN') ?? this.prestaciones[0];
-    this.items = consulta ? [{ prestacionId: consulta.id, cantidad: 1 }] : [];
+    // Se propone la consulta de la especialidad del profesional (la elige el
+    // servidor); facturación la puede cambiar y sumar prácticas o estudios.
+    const sugerida = this.prestaciones.find(p => p.id === t.prestacionSugeridaId)
+      ?? this.prestaciones.find(p => p.codigo === 'CONS-GEN') ?? this.prestaciones[0];
+    this.items = sugerida ? [{ prestacionId: sugerida.id, cantidad: 1 }] : [];
   }
 
   agregarItem() { this.items.push({ prestacionId: 0, cantidad: 1 }); }
@@ -139,6 +163,12 @@ export class FacturacionComponent implements OnInit {
       observaciones: this.observaciones.trim() || undefined,
       detalles: this.items.map(i => ({ prestacionId: i.prestacionId, cantidad: i.cantidad }))
     };
+    // La siguiente se calcula antes de recargar: la de abajo en la lista filtrada.
+    const lista = this.pendientesFiltradas;
+    const actual = lista.findIndex(x => x.turnoId === dto.turnoId);
+    const siguiente = this.seguirConLaSiguiente
+      ? (lista[actual + 1] ?? lista.find(x => x.turnoId !== dto.turnoId) ?? null)
+      : null;
     this.facturaService.crear(dto).subscribe({
       next: f => {
         this.toast.success(`Factura N.º ${f.id} emitida`);
@@ -146,6 +176,8 @@ export class FacturacionComponent implements OnInit {
         this.emitiendo = false;
         this.cargarFacturas();
         this.cargarSinFacturar();
+        if (siguiente) this.facturar(siguiente);
+        this.cdr.detectChanges();
       },
       error: err => { console.error('No se pudo emitir la factura', err); this.emitiendo = false; this.cdr.detectChanges(); }
     });
@@ -191,20 +223,44 @@ export class FacturacionComponent implements OnInit {
     setTimeout(() => this.printService.imprimir('comprobante', `Comprobante N.º ${f.id} · ${f.pacienteNombre}`, true), 50);
   }
 
-  exportarFacturasCSV() {
-    const data = this.filteredFacturas.map(f => ({
-      'N.º': f.id,
-      'Fecha': new Date(f.fecha).toLocaleDateString('es-AR'),
-      'Paciente': f.pacienteNombre,
-      'Cobertura': f.obraSocialNombre ?? '',
-      'Atención': f.turnoFechaHora ? new Date(f.turnoFechaHora).toLocaleString('es-AR', { hourCycle: 'h23' }) : 'Anterior al vínculo con el turno',
-      'Profesional': f.profesionalNombre ?? '',
-      'Total': f.total.toFixed(2),
-      'Cobrado': this.pagado(f).toFixed(2),
-      'Saldo': this.getSaldo(f).toFixed(2),
-      'Estado': f.estado
-    }));
-    this.csvExportService.exportToCSV(data, `facturas_${fechaLocalISO()}`);
+  /** Planilla de Excel con formato (06/12): antes era un CSV plano. */
+  exportarFacturasExcel() {
+    if (!this.filteredFacturas.length) return;
+    const filtro = [
+      this.filtroEstado !== 'todas' ? `estado: ${this.filtroEstado}` : '',
+      this.busqueda.trim() ? `búsqueda: "${this.busqueda.trim()}"` : ''
+    ].filter(Boolean).join(' · ');
+    descargarXlsx({
+      nombreHoja: 'Facturas',
+      titulo: 'Vitalis · Facturas',
+      subtitulo: `Exportado el ${new Date().toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' })} · ${this.filteredFacturas.length} facturas${filtro ? ' · ' + filtro : ''}`,
+      columnas: [
+        { titulo: 'N.º', ancho: 8, tipo: 'numero' },
+        { titulo: 'Fecha', ancho: 12, tipo: 'fecha' },
+        { titulo: 'Paciente', ancho: 28 },
+        { titulo: 'Cobertura', ancho: 16 },
+        { titulo: 'Atención', ancho: 17, tipo: 'fechaHora' },
+        { titulo: 'Profesional', ancho: 22 },
+        { titulo: 'Prestaciones', ancho: 44 },
+        { titulo: 'Total', ancho: 15, tipo: 'moneda', total: true },
+        { titulo: 'Cobrado', ancho: 15, tipo: 'moneda', total: true },
+        { titulo: 'Saldo', ancho: 15, tipo: 'moneda', total: true },
+        { titulo: 'Estado', ancho: 14 }
+      ],
+      filas: this.filteredFacturas.map(f => [
+        f.id,
+        new Date(f.fecha),
+        f.pacienteNombre,
+        f.obraSocialNombre ?? '',
+        f.turnoFechaHora ? new Date(f.turnoFechaHora) : null,
+        f.profesionalNombre ?? '',
+        f.detalles.map(d => d.cantidad > 1 ? `${d.prestacionNombre} ×${d.cantidad}` : d.prestacionNombre).join(' + '),
+        f.total,
+        this.pagado(f),
+        this.getSaldo(f),
+        f.estado
+      ])
+    }, `facturas_${fechaLocalISO()}`);
   }
 
   cerrarModal() { this.atencion = null; this.showPagoModal = false; }

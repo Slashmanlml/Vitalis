@@ -14,16 +14,20 @@ public static class TarifasHonorarios
     /// <summary>(valor de la consulta, porcentaje del profesional) por código de obra social.</summary>
     private static readonly Dictionary<string, (decimal Valor, decimal Porcentaje)> PorCodigo = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["OSDE"] = (3200m, 0.80m),
-        ["SM"] = (3200m, 0.80m),
-        ["GAL"] = (3200m, 0.80m),
-        ["OSECAC"] = (2400m, 0.75m),
-        ["IOMA"] = (2400m, 0.75m),
-        ["PAMI"] = (2000m, 0.70m)
+        // Valores de referencia estimados a diciembre de 2026 (06/12): lo que
+        // paga cada cobertura por consulta y el porcentaje que va al profesional.
+        // Las prepagas pagan bastante menos que una consulta particular.
+        ["OSDE"] = (14000m, 0.80m),
+        ["SM"] = (14000m, 0.80m),
+        ["GAL"] = (14000m, 0.80m),
+        ["OSECAC"] = (9000m, 0.75m),
+        ["IOMA"] = (9000m, 0.75m),
+        ["IPS"] = (9000m, 0.75m),
+        ["PAMI"] = (7000m, 0.70m)
     };
 
     /// <summary>Particular y cualquier cobertura sin convenio cargado.</summary>
-    public static readonly (decimal Valor, decimal Porcentaje) SinConvenio = (4000m, 0.90m);
+    public static readonly (decimal Valor, decimal Porcentaje) SinConvenio = (45000m, 0.90m); // consulta particular
 
     public static decimal HonorarioPorConsulta(string? codigoObraSocial)
     {

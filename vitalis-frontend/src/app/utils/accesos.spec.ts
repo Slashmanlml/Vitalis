@@ -30,4 +30,9 @@ describe('accesos por rol', () => {
     }
     expect(rolPuedeVer('Medico', 'historia-clinica')).toBe(true);
   });
+  it('facturación ve reportes (solo finanzas) y el médico no ve notificaciones', () => {
+    expect(rolPuedeVer('Facturacion', 'reportes')).toBe(true);
+    expect(rolPuedeVer('Recepcionista', 'reportes')).toBe(false);
+    expect(rolPuedeVer('Medico', 'notificaciones')).toBe(false);
+  });
 });

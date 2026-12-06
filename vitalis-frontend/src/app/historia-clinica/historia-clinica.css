@@ -40,7 +40,7 @@
 .alergias.sin .alergias-titulo { color: var(--text-secondary); font-weight: 500; }
 .alergia { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); }
 .alergia.grave { border-color: var(--color-danger); }
-.alergia .insignia { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-danger); font-weight: 700; }
+.alergia .insignia { font-size: 0.72rem; color: var(--color-danger); font-weight: 700; }
 .alergia .reaccion { font-size: 0.8rem; color: var(--text-secondary); }
 .btn-link { border: none; background: none; padding: 4px 6px; color: var(--color-primary); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); }
 .btn-link:hover { text-decoration: underline; }
@@ -83,12 +83,12 @@
 .consulta-detalle dt { color: var(--text-muted); font-size: 0.82rem; }
 .consulta-detalle dd { margin: 0; color: var(--text-primary); white-space: pre-line; }
 .receta-consulta { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-secondary); font-size: 0.88rem; }
-.receta-titulo { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.receta-titulo { font-size: 0.75rem; color: var(--text-muted); }
 .receta-consulta ul { margin: 4px 0 6px; padding-left: 18px; }
 .adjunto { display: inline-block; margin-top: 8px; font-size: 0.85rem; }
 
 .grupo { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
-.grupo-tipo { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.grupo-tipo { font-size: 0.75rem; color: var(--text-muted); }
 .grupo-item { font-size: 0.9rem; color: var(--text-primary); }
 .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .lista li { display: flex; flex-direction: column; font-size: 0.88rem; }
@@ -106,9 +106,12 @@
 }
 
 /* ---- Documento impreso (tokens de papel: sin modo oscuro, ver AGENTS.md) ---- */
-.hc-doc { display: none; }
+.modal-hc { max-width: 880px; width: 100%; }
+.hoja-fondo { background: var(--bg-secondary); max-height: 70vh; overflow-y: auto; }
+.hoja { background: var(--paper-bg); color: var(--paper-text); padding: 32px 40px; border: 1px solid var(--paper-border); border-radius: 4px; box-shadow: var(--shadow-sm); }
+.vista-ayuda { margin-right: auto; font-size: 0.8rem; color: var(--text-muted); }
 .doc-encabezado { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid var(--paper-accent); margin-bottom: 14px; }
-.doc-marca { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-accent); font-weight: 700; }
+.doc-marca { font-size: 12px; color: var(--paper-accent); font-weight: 700; }
 .doc-titulo { font-size: 22px; font-weight: 700; color: var(--paper-text); }
 .doc-emision { font-size: 11px; color: var(--paper-text-muted); text-align: right; line-height: 1.4; }
 .doc-datos { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: 12px; }
@@ -116,7 +119,7 @@
 .doc-datos td { padding: 5px 8px; color: var(--paper-text); border: 1px solid var(--paper-border-light); }
 .doc-seccion { margin-bottom: 12px; font-size: 12px; color: var(--paper-text); }
 .doc-seccion p { margin: 2px 0; line-height: 1.45; }
-.doc-subtitulo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--paper-accent); border-bottom: 1px solid var(--paper-border); padding-bottom: 3px; margin-bottom: 6px; }
+.doc-subtitulo { font-size: 13px; font-weight: 700; color: var(--paper-accent); border-bottom: 1px solid var(--paper-border); padding-bottom: 3px; margin-bottom: 6px; }
 .doc-asiento { padding: 6px 0 8px; border-bottom: 1px dashed var(--paper-border-light); break-inside: avoid; }
 .doc-asiento-cabecera { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; font-weight: 700; color: var(--paper-text); margin-bottom: 3px; }
 .doc-pie { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--paper-border); font-size: 9.5px; line-height: 1.45; color: var(--paper-text-muted); }

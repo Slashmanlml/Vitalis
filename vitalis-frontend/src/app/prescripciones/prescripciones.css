@@ -39,11 +39,11 @@
 .hoja-fondo { background: var(--bg-secondary); }
 .hoja { background: var(--paper-bg); color: var(--paper-text); padding: 28px 32px; border: 1px solid var(--paper-border); border-radius: 4px; font-size: 13px; line-height: 1.45; }
 .rx-encabezado { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid var(--paper-accent); margin-bottom: 14px; }
-.rx-marca { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-accent); font-weight: 700; }
+.rx-marca { font-size: 12px; color: var(--paper-accent); font-weight: 700; }
 .rx-titulo { font-size: 22px; font-weight: 700; color: var(--paper-text); }
 .rx-numero { font-size: 12px; text-align: right; color: var(--paper-text-muted); font-variant-numeric: tabular-nums; }
 .rx-bloque { margin-bottom: 12px; }
-.rx-rotulo { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--paper-text-muted); font-weight: 700; margin-bottom: 2px; }
+.rx-rotulo { font-size: 11px; color: var(--paper-text-muted); font-weight: 700; margin-bottom: 2px; }
 .rx-dato { color: var(--paper-text); }
 .rx-rp { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 22px; font-weight: 700; color: var(--paper-accent); margin: 4px 0 6px; }
 .rx-items { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }

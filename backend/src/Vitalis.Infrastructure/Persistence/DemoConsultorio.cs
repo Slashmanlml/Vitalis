@@ -63,6 +63,9 @@ internal static class DemoConsultorio
             logger.LogInformation("Demostración: pacientes, profesionales y catálogos ampliados.");
         }
 
+        await g.AsegurarCatalogoPrestacionesAsync(ct);
+        if (await g.RevalorizarDemostracionAsync(ct))
+            logger.LogInformation("Demostración: prestaciones, facturas, pagos y liquidaciones llevados a valores de diciembre de 2026.");
         await g.PrepararAsync(ct);
         await g.ReprogramarFinesDeSemanaAsync(ct);
         var cerrados = await g.CerrarTurnosVencidosAsync(ct);
@@ -395,6 +398,109 @@ internal static class DemoConsultorio
         // --------------------------------------------------------------
         // 1. Base: pacientes, profesionales, catálogos, nombres del personal.
         // --------------------------------------------------------------
+
+        /// <summary>
+        /// Catálogo de prestaciones por especialidad (06/12). Corre en cada
+        /// arranque: agrega las que falten por código; las existentes y sus
+        /// facturas no se tocan.
+        /// </summary>
+        public async Task AsegurarCatalogoPrestacionesAsync(CancellationToken ct)
+        {
+            var codigos = (await _ctx.Prestaciones.Select(p => p.Codigo).ToListAsync(ct))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var faltan = CatalogoPrestaciones.Demostracion.Where(i => !codigos.Contains(i.Codigo)).ToList();
+            if (faltan.Count == 0) return;
+            foreach (var item in faltan)
+                _ctx.Prestaciones.Add(new Prestacion { Codigo = item.Codigo, Nombre = item.Nombre, ImporteBase = item.Importe, Activa = true });
+            await _ctx.SaveChangesAsync(ct);
+        }
+
+        /// <summary>
+        /// Una sola vez (06/12, decidido por José): la demostración se generó con
+        /// precios de 2024 (consulta a $3.000). Se llevan a valores actuales el
+        /// catálogo, las facturas y los pagos de los pacientes de demostración
+        /// anteriores a hoy (proporcionalmente: una factura pagada sigue pagada y
+        /// una parcial sigue parcial) y las liquidaciones, recalculadas con la
+        /// tabla de honorarios. Lo cargado hoy a mano no se toca. Se hace con SQL
+        /// directo para no llenar la trazabilidad con miles de "cambios" que no
+        /// son operaciones del consultorio. La señal de "ya se hizo" es el precio
+        /// de la consulta general: por debajo de $10.000 es el catálogo viejo.
+        /// </summary>
+        public async Task<bool> RevalorizarDemostracionAsync(CancellationToken ct)
+        {
+            var general = await _ctx.Prestaciones.FirstOrDefaultAsync(p => p.Codigo == CatalogoPrestaciones.ConsultaGeneral, ct);
+            if (general == null || general.ImporteBase >= 10000m) return false;
+
+            await using var tx = await _ctx.Database.BeginTransactionAsync(ct);
+            var corte = Utc(_hoy, 0, 0);
+            var demo = "%" + DominioPacientesDemo;
+
+            foreach (var item in CatalogoPrestaciones.Demostracion)
+            {
+                await _ctx.Database.ExecuteSqlInterpolatedAsync(
+                    $@"UPDATE prestaciones SET ""Nombre"" = {item.Nombre}, ""ImporteBase"" = {item.Importe} WHERE ""Codigo"" = {item.Codigo}", ct);
+            }
+
+            // Las consultas de la demostración se facturaban todas como "consulta
+            // general": cada renglón pasa a la consulta de la especialidad del
+            // profesional que atendió.
+            foreach (var (especialidad, codigo) in CatalogoPrestaciones.ConsultaPorEspecialidad)
+            {
+                if (codigo == CatalogoPrestaciones.ConsultaGeneral) continue;
+                await _ctx.Database.ExecuteSqlInterpolatedAsync($@"
+                    UPDATE factura_detalles d SET ""PrestacionId"" = nueva.""Id""
+                    FROM prestaciones vieja, prestaciones nueva, facturas f, turnos t, profesionales pr, especialidades e, pacientes pa
+                    WHERE vieja.""Id"" = d.""PrestacionId"" AND vieja.""Codigo"" = {CatalogoPrestaciones.ConsultaGeneral}
+                      AND nueva.""Codigo"" = {codigo}
+                      AND f.""Id"" = d.""FacturaId"" AND t.""Id"" = f.""TurnoId"" AND pr.""Id"" = t.""ProfesionalId""
+                      AND e.""Id"" = pr.""EspecialidadId"" AND e.""Nombre"" = {especialidad}
+                      AND pa.""Id"" = f.""PacienteId"" AND f.""Fecha"" < {corte} AND pa.""Email"" LIKE {demo}", ct);
+            }
+
+            // Facturas de la demostración anteriores a hoy: primero los pagos, en
+            // proporción al total nuevo; después los renglones y el total.
+            await _ctx.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE pagos pg SET ""Importe"" = ROUND(pg.""Importe"" * n.nuevo / f.""Total"", 0)
+                FROM facturas f
+                JOIN pacientes pa ON pa.""Id"" = f.""PacienteId""
+                JOIN (SELECT d.""FacturaId"", SUM(d.""Cantidad"" * p.""ImporteBase"") AS nuevo
+                      FROM factura_detalles d JOIN prestaciones p ON p.""Id"" = d.""PrestacionId""
+                      GROUP BY d.""FacturaId"") n ON n.""FacturaId"" = f.""Id""
+                WHERE pg.""FacturaId"" = f.""Id"" AND f.""Total"" > 0 AND f.""Fecha"" < {corte} AND pa.""Email"" LIKE {demo}", ct);
+
+            await _ctx.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE factura_detalles d SET ""PrecioUnitario"" = p.""ImporteBase"", ""Subtotal"" = p.""ImporteBase"" * d.""Cantidad""
+                FROM prestaciones p, facturas f, pacientes pa
+                WHERE p.""Id"" = d.""PrestacionId"" AND f.""Id"" = d.""FacturaId"" AND pa.""Id"" = f.""PacienteId""
+                  AND f.""Fecha"" < {corte} AND pa.""Email"" LIKE {demo}", ct);
+
+            await _ctx.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE facturas f SET ""Total"" = s.total
+                FROM (SELECT ""FacturaId"", SUM(""Subtotal"") AS total FROM factura_detalles GROUP BY ""FacturaId"") s,
+                     pacientes pa
+                WHERE s.""FacturaId"" = f.""Id"" AND pa.""Id"" = f.""PacienteId""
+                  AND f.""Fecha"" < {corte} AND pa.""Email"" LIKE {demo}", ct);
+
+            // Liquidaciones: el mismo cálculo que LiquidacionService con la tabla nueva.
+            var liquidaciones = await _ctx.Liquidaciones.AsNoTracking().ToListAsync(ct);
+            foreach (var l in liquidaciones)
+            {
+                var desde = l.PeriodoDesde.Date;
+                var hasta = l.PeriodoHasta.Date.AddDays(1).AddTicks(-1);
+                var codigos = await _ctx.Turnos
+                    .Where(t => t.ProfesionalId == l.ProfesionalId && t.FechaHora >= desde && t.FechaHora <= hasta
+                                && t.Estado == EstadosTurno.Atendido)
+                    .Select(t => t.ObraSocial!.Codigo)
+                    .ToListAsync(ct);
+                if (codigos.Count == 0) continue;
+                var total = codigos.Sum(c => TarifasHonorarios.HonorarioPorConsulta(c));
+                await _ctx.Database.ExecuteSqlInterpolatedAsync(
+                    $@"UPDATE liquidaciones SET ""Total"" = {total} WHERE ""Id"" = {l.Id}", ct);
+            }
+
+            await tx.CommitAsync(ct);
+            return true;
+        }
 
         public async Task CargarBaseAsync(CancellationToken ct)
         {
@@ -928,17 +1034,29 @@ internal static class DemoConsultorio
             }
 
             // Facturación de la atención: consulta y, a veces, el estudio.
-            if (_rnd.NextDouble() < 0.7 && _prestaciones.TryGetValue("CONS-GEN", out var consultaPrest))
+            // La consulta es la de la especialidad del profesional (06/12).
+            if (_rnd.NextDouble() < 0.7
+                && (_prestaciones.TryGetValue(CatalogoPrestaciones.ConsultaDe(especialidad), out var consultaPrest)
+                    || _prestaciones.TryGetValue(CatalogoPrestaciones.ConsultaGeneral, out consultaPrest)))
             {
                 var detalles = new List<FacturaDetalle>
                 {
                     new() { PrestacionId = consultaPrest.Id, Cantidad = 1, PrecioUnitario = consultaPrest.ImporteBase, Subtotal = consultaPrest.ImporteBase }
                 };
+                // A veces se suma una práctica propia de la especialidad.
+                if (!control && _rnd.NextDouble() < 0.3
+                    && CatalogoPrestaciones.PracticasPorEspecialidad.TryGetValue(especialidad, out var practicas))
+                {
+                    var codigo = practicas[_rnd.Next(practicas.Length)];
+                    if (_prestaciones.TryGetValue(codigo, out var practica))
+                        detalles.Add(new() { PrestacionId = practica.Id, Cantidad = 1, PrecioUnitario = practica.ImporteBase, Subtotal = practica.ImporteBase });
+                }
                 var estudio = tpl.Estudio switch
                 {
                     "ECG" => "ECG", "RX" => "RX-TORAX", "LAB" => "LAB-COMP", _ => null
                 };
-                if (estudio != null && !control && _rnd.NextDouble() < 0.6 && _prestaciones.TryGetValue(estudio, out var pe))
+                if (estudio != null && !control && _rnd.NextDouble() < 0.6 && _prestaciones.TryGetValue(estudio, out var pe)
+                    && detalles.All(d => d.PrestacionId != pe.Id))
                     detalles.Add(new() { PrestacionId = pe.Id, Cantidad = 1, PrecioUnitario = pe.ImporteBase, Subtotal = pe.ImporteBase });
 
                 var fecha = horaConsulta.AddMinutes(_rnd.Next(20, 90));

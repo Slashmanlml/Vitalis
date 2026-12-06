@@ -223,6 +223,10 @@ public class AuditoriasController : ControllerBase
                 "consultas_medicas" => await _context.ConsultasMedicas.Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.PacienteId),
                 "prescripciones" => await _context.Prescripciones.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.PacienteId),
                 "facturas" => await _context.Facturas.Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.PacienteId),
+                // Los renglones y los pagos llevan al paciente por su factura (06/12).
+                "factura_detalles" => await _context.FacturaDetalles.Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Factura.PacienteId),
+                "pagos" => await _context.Pagos.Where(pg => ids.Contains(pg.Id)).ToDictionaryAsync(pg => pg.Id, pg => pg.Factura.PacienteId),
+                "prescripcion_detalles" => await _context.PrescripcionDetalles.Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Prescripcion.PacienteId),
                 "alergias" => await _context.Alergias.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.PacienteId),
                 "antecedentes_clinicos" => await _context.AntecedentesClinicos.Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.PacienteId),
                 _ => null

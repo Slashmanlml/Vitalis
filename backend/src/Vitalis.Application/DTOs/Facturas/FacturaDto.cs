@@ -66,6 +66,10 @@ public class TurnoSinFacturarDto
     public string ProfesionalNombre { get; set; } = string.Empty;
     public int ObraSocialId { get; set; }
     public string ObraSocialNombre { get; set; } = string.Empty;
+    public int ProfesionalId { get; set; }
+    public string EspecialidadNombre { get; set; } = string.Empty;
+    /// <summary>La consulta de la especialidad del profesional, para proponerla al facturar (06/12).</summary>
+    public int? PrestacionSugeridaId { get; set; }
 }
 
 public class RegistrarPagoDto

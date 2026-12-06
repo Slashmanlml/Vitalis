@@ -45,9 +45,9 @@
       <div class="ficha-acciones">
         <span class="contador">{{ consultas.length }} {{ consultas.length === 1 ? 'consulta' : 'consultas' }}</span>
         <button type="button" class="btn-secondary" (click)="buscarOtroPaciente()">Buscar otro paciente</button>
-        <button type="button" class="btn-secondary" (click)="imprimirHistoria()">
+        <button type="button" class="btn-secondary" (click)="vistaPrevia = true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          Imprimir historia
+          Ver e imprimir
         </button>
       </div>
     </header>
@@ -166,8 +166,15 @@
       </aside>
     </div>
 
-    <!-- Documento para imprimir: no se ve en pantalla -->
-    <div id="hc-documento" class="hc-doc" aria-hidden="true">
+    <!-- Vista previa: la misma hoja que se imprime, como en Recetas (06/12) -->
+    <div class="modal-overlay" *ngIf="vistaPrevia" (click)="vistaPrevia = false">
+    <div class="modal-content modal-hc" role="dialog" aria-modal="true" aria-labelledby="titulo-vista-hc" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="titulo-vista-hc">Historia clínica de {{ paciente.nombre }} {{ paciente.apellido }}</h2>
+      <button class="btn-close" (click)="vistaPrevia = false" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="modal-body hoja-fondo">
+    <div id="hc-documento" class="hc-doc hoja">
       <header class="doc-encabezado">
         <div>
           <div class="doc-marca">Vitalis · Consultorio médico</div>
@@ -213,6 +220,14 @@
       <footer class="doc-pie">
         Documento generado por Vitalis, sistema desarrollado como Trabajo Final de la carrera de Analista de Sistemas. Contiene datos de salud, que son datos sensibles (Ley 25.326): su divulgación no autorizada está prohibida. La historia clínica es propiedad del paciente (Ley 26.529, art. 14). Este documento no reemplaza la historia clínica firmada digitalmente que exige el Decreto 1089/2012.
       </footer>
+    </div>
+    </div>
+    <div class="modal-footer">
+      <span class="vista-ayuda">{{ consultas.length }} {{ consultas.length === 1 ? 'asiento' : 'asientos' }} · Esc para cerrar</span>
+      <button class="btn-secondary" (click)="vistaPrevia = false">Cerrar</button>
+      <button class="btn-primary" (click)="imprimirHistoria()">Imprimir</button>
+    </div>
+    </div>
     </div>
   </ng-container>
 </div>

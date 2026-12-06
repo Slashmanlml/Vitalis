@@ -163,6 +163,8 @@ export class BuscadorPacienteComponent {
         this.elegir(this.resultados[this.activo]);
       }
     } else if (e.key === 'Escape') {
+      // Si la lista estaba abierta, Esc solo la cierra (no cierra el modal ni sale de la pantalla).
+      if (this.abierto) e.preventDefault();
       this.abierto = false;
     }
   }

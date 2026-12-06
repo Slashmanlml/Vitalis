@@ -22,9 +22,12 @@
 
 services:
   db:
+    # Si la notebook se reinicia, los contenedores vuelven solos al abrir Docker Desktop.
+    restart: unless-stopped
     container_name: vitalis-mesa-db
 
   api:
+    restart: unless-stopped
     container_name: vitalis-mesa-api
     environment:
       Notificaciones__ModoPrueba: ${CORREO_MODO_PRUEBA:-false}
@@ -42,9 +45,11 @@ services:
       Seguridad__UrlFrontend: ${URL_FRONTEND:-https://demo.vitalis-salud.com}
 
   frontend:
+    restart: unless-stopped
     container_name: vitalis-mesa-frontend
 
   tunel:
+    restart: unless-stopped
     image: cloudflare/cloudflared:2026.10.7
     container_name: vitalis-mesa-tunel
     profiles: [publico]

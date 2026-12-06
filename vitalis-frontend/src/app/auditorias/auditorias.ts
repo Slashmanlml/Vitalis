@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuditoriaService, AuditoriaLog, ResumenSeguridad, EventoSeguridad } from '../services/auditoria.service';
 import { PacienteService } from '../services/paciente.service';
 import { Paciente } from '../models/paciente.model';
-import { PaginadorComponent } from '../shared/paginador';
+import { PaginadorComponent, paginar } from '../shared/paginador';
 import { BuscadorPacienteComponent } from '../shared/buscador-paciente';
 import { CambioLegible, cambiosLegibles, nombreUsuario } from '../utils/auditoria';
 
@@ -91,6 +91,13 @@ export class AuditoriasComponent implements OnInit, OnDestroy {
     CambioDeRol: 'Cambio de rol', AltaDeCuenta: 'Cuenta creada'
   };
 
+  /** Los eventos de seguridad se paginan de a 20 (antes era una lista de cientos). */
+  paginaSeguridad = 1;
+  readonly tamanioSeguridad = 20;
+  get eventosSeguridadPagina(): EventoSeguridad[] {
+    return paginar(this.eventosSeguridad, this.paginaSeguridad, this.tamanioSeguridad);
+  }
+
   get eventosSeguridad(): EventoSeguridad[] {
     const e = this.seguridad?.eventos ?? [];
     return this.filtroTipoSeguridad ? e.filter(x => x.tipo === this.filtroTipoSeguridad) : e;
@@ -122,6 +129,12 @@ export class AuditoriasComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.esperaBusqueda);
+  }
+
+  /** "facturacion@vitalis-salud.com" → ["facturacion", "@vitalis-salud.com"]: la cuenta se lee de un vistazo. */
+  partesCorreo(u: string): [string, string] {
+    const i = u.indexOf('@');
+    return i > 0 ? [u.slice(0, i), u.slice(i)] : [u, ''];
   }
 
   nombreTabla(t: string): string { return NOMBRES_TABLA[t] ?? t; }

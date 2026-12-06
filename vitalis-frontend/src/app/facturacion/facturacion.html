@@ -1,7 +1,7 @@
 <div class="page-container facturacion">
   <div class="page-header">
     <div><h1>Facturación</h1><p>De la atención a la factura, y de la factura al cobro.</p></div>
-    <button class="btn-secondary" (click)="exportarFacturasCSV()" title="Descarga las facturas filtradas para abrir en Excel">
+    <button class="btn-secondary" (click)="exportarFacturasExcel()" [disabled]="!filteredFacturas.length" title="Descarga las facturas filtradas en una planilla de Excel">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Exportar a Excel
     </button>
@@ -14,17 +14,35 @@
       <span class="ayuda">Últimos 60 días. El paciente y la cobertura salen del turno; el precio, de la prestación.</span>
     </div>
     <p class="vacio" *ngIf="!sinFacturar.length">No hay atenciones pendientes de facturar.</p>
-    <ul class="pendientes" *ngIf="sinFacturar.length">
+    <div class="barra-filtros filtros-pendientes" *ngIf="sinFacturar.length">
+      <div class="campo-filtro">
+        <label for="fp-cobertura">Cobertura</label>
+        <select id="fp-cobertura" class="filter-select" [(ngModel)]="filtroCobertura">
+          <option value="">Todas</option>
+          <option *ngFor="let c of coberturasPendientes" [value]="c">{{ c }}</option>
+        </select>
+      </div>
+      <div class="campo-filtro">
+        <label for="fp-profesional">Profesional</label>
+        <select id="fp-profesional" class="filter-select" [(ngModel)]="filtroProfesional">
+          <option value="">Todos</option>
+          <option *ngFor="let p of profesionalesPendientes" [value]="p">{{ p }}</option>
+        </select>
+      </div>
+      <span class="contador-resultados" *ngIf="filtroCobertura || filtroProfesional">{{ pendientesFiltradas.length }} de {{ sinFacturar.length }}</span>
+    </div>
+    <p class="vacio" *ngIf="sinFacturar.length && !pendientesFiltradas.length">No hay atenciones pendientes con ese filtro.</p>
+    <ul class="pendientes" *ngIf="pendientesFiltradas.length">
       <li *ngFor="let t of pendientesVisibles">
         <span class="p-fecha"><strong>{{ t.fechaHora | date:'dd/MM' }}</strong> {{ t.fechaHora | date:'HH:mm' }}</span>
         <span class="p-paciente">{{ t.pacienteNombre }}</span>
-        <span class="p-prof">{{ t.profesionalNombre }}</span>
+        <span class="p-prof">{{ t.profesionalNombre }}<span class="sub" *ngIf="t.especialidadNombre">{{ t.especialidadNombre }}</span></span>
         <span class="p-os">{{ t.obraSocialNombre }}</span>
         <button type="button" class="btn-primary btn-sm" (click)="facturar(t)">Facturar</button>
       </li>
     </ul>
-    <button type="button" class="btn-link" *ngIf="sinFacturar.length > 8" (click)="verTodasPendientes = !verTodasPendientes">
-      {{ verTodasPendientes ? 'Ver menos' : 'Ver las ' + sinFacturar.length }}
+    <button type="button" class="btn-link" *ngIf="pendientesFiltradas.length > 8" (click)="verTodasPendientes = !verTodasPendientes">
+      {{ verTodasPendientes ? 'Ver menos' : 'Ver las ' + pendientesFiltradas.length }}
     </button>
   </section>
 
@@ -103,20 +121,25 @@
     <div class="modal-body">
       <dl class="resumen-atencion">
         <div><dt>Paciente</dt><dd>{{ t.pacienteNombre }}</dd></div>
-        <div><dt>Atención</dt><dd>{{ t.fechaHora | date:'dd/MM/yyyy HH:mm' }} · {{ t.profesionalNombre }}</dd></div>
+        <div><dt>Atención</dt><dd>{{ t.fechaHora | date:'dd/MM/yyyy HH:mm' }} · {{ t.profesionalNombre }}<ng-container *ngIf="t.especialidadNombre"> ({{ t.especialidadNombre }})</ng-container></dd></div>
         <div><dt>Cobertura</dt><dd>{{ t.obraSocialNombre }}</dd></div>
       </dl>
       <div class="items">
         <div class="item" *ngFor="let i of items; let idx = index">
           <select [(ngModel)]="i.prestacionId" [attr.aria-label]="'Prestación ' + (idx + 1)">
             <option [ngValue]="0" disabled>Elegí la prestación</option>
-            <option *ngFor="let p of prestaciones" [ngValue]="p.id">{{ p.nombre }} · $ {{ p.importeBase | number:'1.0-2' }}</option>
+            <optgroup label="Consultas">
+              <option *ngFor="let p of consultasCatalogo" [ngValue]="p.id">{{ p.nombre }} · $ {{ p.importeBase | number:'1.0-0' }}</option>
+            </optgroup>
+            <optgroup label="Prácticas y estudios">
+              <option *ngFor="let p of practicasCatalogo" [ngValue]="p.id">{{ p.nombre }} · $ {{ p.importeBase | number:'1.0-0' }}</option>
+            </optgroup>
           </select>
           <input type="number" min="1" max="99" [(ngModel)]="i.cantidad" [attr.aria-label]="'Cantidad ' + (idx + 1)" />
           <span class="subtotal">$ {{ subtotal(i) | number:'1.2-2' }}</span>
           <button type="button" class="btn-icon btn-icon-danger" (click)="quitarItem(idx)" [attr.aria-label]="'Quitar prestación ' + (idx + 1)">&times;</button>
         </div>
-        <button type="button" class="btn-link" (click)="agregarItem()">+ Agregar prestación</button>
+        <button type="button" class="btn-link" (click)="agregarItem()">+ Sumar una práctica o estudio</button>
       </div>
       <div class="form-group"><label for="fac-obs">Observaciones</label><input id="fac-obs" type="text" [(ngModel)]="observaciones" /></div>
       <p class="total">Total <strong>$ {{ total | number:'1.2-2' }}</strong></p>
@@ -124,6 +147,7 @@
     </div>
     <div class="modal-footer">
       <span class="faltante" *ngIf="faltanteFactura">{{ faltanteFactura }}</span>
+      <label class="seguir" *ngIf="!faltanteFactura"><input type="checkbox" [(ngModel)]="seguirConLaSiguiente" /> Al emitir, abrir la siguiente</label>
       <button class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
       <button class="btn-primary" (click)="emitir()" [disabled]="!!faltanteFactura || emitiendo">{{ emitiendo ? 'Emitiendo…' : 'Emitir factura' }}</button>
     </div>

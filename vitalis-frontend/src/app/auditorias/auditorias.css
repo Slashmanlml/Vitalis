@@ -272,3 +272,8 @@
 .evento-seg.alerta::before { content: '⚠ '; }
 .sub { color: var(--text-muted); font-size: 0.8rem; }
 .cargando-seg { color: var(--text-secondary); }
+
+/* Usuario: la cuenta arriba, el dominio debajo y más tenue (06/12). */
+.tabla-traza .col-usuario .cuenta { display: block; font-weight: 600; color: var(--text-primary); }
+.tabla-traza .col-usuario .dominio { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.tabla-traza .action-badge { white-space: nowrap; }

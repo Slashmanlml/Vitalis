@@ -240,16 +240,16 @@
 /* Informe impreso: tokens de papel */
 .informe-oculto { display: none; }
 .if-encabezado { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid var(--paper-accent); margin-bottom: 14px; }
-.if-marca { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-accent); font-weight: 700; }
+.if-marca { font-size: 11px; color: var(--paper-accent); font-weight: 700; }
 .if-titulo { font-size: 20px; font-weight: 700; color: var(--paper-text); }
 .if-periodo { font-size: 11.5px; text-align: right; color: var(--paper-text-muted); }
 .if-tabla { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; color: var(--paper-text); }
 .if-tabla td { padding: 5px 8px; border-bottom: 1px solid var(--paper-border-light); }
 .if-tabla .d { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.if-grupo td { padding-top: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--paper-accent); border-bottom: 1px solid var(--paper-border); }
+.if-grupo td { padding-top: 12px; font-size: 11px; font-weight: 700; color: var(--paper-accent); border-bottom: 1px solid var(--paper-border); }
 .if-fuerte td { font-weight: 700; }
 .if-cabecera td { font-size: 11px; font-weight: 700; color: var(--paper-text-muted); border-bottom: 2px solid var(--paper-border); }
-.if-subtitulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--paper-accent); margin: 10px 0 4px; }
+.if-subtitulo { font-size: 11px; font-weight: 700; color: var(--paper-accent); margin: 10px 0 4px; }
 .if-nota { font-size: 11.5px; color: var(--paper-text); }
 .if-criterio { margin-top: 14px; padding: 8px 10px; border: 1px solid var(--paper-border); background: var(--paper-bg-soft); color: var(--paper-text-muted); font-size: 10.5px; line-height: 1.45; border-radius: 3px; }
 
@@ -261,3 +261,10 @@
 .lectura .nota { margin: 8px 0 0; font-size: 0.75rem; color: var(--text-muted); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .data-table .sub { font-size: 0.8rem; color: var(--text-muted); }
+
+/* Cada pregunta tiene un número protagonista (06/12): arriba, grande, con la
+   tipografía de títulos; el resto de la tarjeta lo explica. */
+.lectura .destacado { order: -1; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px 0 10px; border-top: none; border-bottom: 1px solid var(--border-light); }
+.lectura .destacado dt { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.lectura .destacado dd { font-family: var(--font-display); font-size: 2.1rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; }
+.lectura h2 + .lectura-sub { margin-bottom: 10px; }

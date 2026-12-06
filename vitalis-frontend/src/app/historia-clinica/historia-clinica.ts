@@ -280,6 +280,9 @@ export class HistoriaClinicaComponent implements OnInit, OnDestroy {
     this.showAlergiaModal = false;
   }
 
+  /** Vista previa de la hoja antes de imprimir (como en Recetas). */
+  vistaPrevia = false;
+
   imprimirHistoria() {
     if (!this.paciente) return;
     this.printService.imprimir('hc-documento', `Historia clínica · ${this.paciente.apellido}, ${this.paciente.nombre}`, true);

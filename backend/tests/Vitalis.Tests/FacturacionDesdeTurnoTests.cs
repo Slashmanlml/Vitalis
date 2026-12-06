@@ -155,4 +155,36 @@ public class FacturacionDesdeTurnoTests
         lista.Single().ObraSocialNombre.Should().Be("OSDE");
         lista.Single().PacienteNombre.Should().Be("Alma Gauto");
     }
+
+    [Fact]
+    public async Task SinFacturar_ProponeLaConsultaDeLaEspecialidad_OLaGeneral()
+    {
+        // Cardiología tiene su consulta en el catálogo; Clínica Médica usa la general.
+        _context.Especialidades.Add(new Especialidad { Id = 2, Nombre = "Cardiología" });
+        _context.Profesionales.Add(new Profesional { Id = 2, Nombre = "Alejandro", Apellido = "Gómez", Matricula = "MP-1001", EspecialidadId = 2, Activo = true });
+        _context.Prestaciones.Add(new Prestacion { Id = 4, Nombre = "Consulta cardiológica", Codigo = "CONS-CAR", ImporteBase = 45000m, Activa = true });
+        _context.SaveChanges();
+        var clinica = Turno(EstadosTurno.Atendido);
+        var cardio = new Turno { PacienteId = 2, ProfesionalId = 2, ObraSocialId = 1, FechaHora = DateTime.UtcNow.AddHours(-3), Estado = EstadosTurno.Atendido, Confirmado = true };
+        _context.Turnos.Add(cardio);
+        _context.SaveChanges();
+
+        var lista = await _service.ObtenerTurnosSinFacturarAsync();
+
+        lista.Single(t => t.TurnoId == cardio.Id).Should().Match<TurnoSinFacturarDto>(t =>
+            t.PrestacionSugeridaId == 4 && t.EspecialidadNombre == "Cardiología" && t.ProfesionalId == 2);
+        lista.Single(t => t.TurnoId == clinica.Id).PrestacionSugeridaId.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Factura_ConConsultaYPracticas_GuardaCadaRenglon()
+    {
+        var t = Turno(EstadosTurno.Atendido);
+
+        var f = await _service.CrearAsync(Pedido(t.Id, (1, 1, 0m), (2, 2, 0m)));
+
+        f.Detalles.Should().HaveCount(2);
+        f.Detalles.Single(d => d.PrestacionId == 2).Subtotal.Should().Be(36000m);
+        f.Total.Should().Be(25000m + 36000m);
+    }
 }

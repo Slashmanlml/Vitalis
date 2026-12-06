@@ -20,9 +20,9 @@ public class LiquidacionServiceTests
 
     // Códigos de obra social usados por LiquidacionService.CrearAsync para calcular el
     // honorario del profesional (ver el switch en LiquidacionService.cs).
-    private const int ObraSocialOsdeId = 1;   // $3200 base, 80% -> 2560
-    private const int ObraSocialPamiId = 2;   // $2000 base, 70% -> 1400
-    private const int ObraSocialSinMapeoId = 3; // código no contemplado -> cae al caso "Particular": $4000 base, 90% -> 3600
+    private const int ObraSocialOsdeId = 1;   // $14000 base, 80% -> 11200
+    private const int ObraSocialPamiId = 2;   // $7000 base, 70% -> 4900
+    private const int ObraSocialSinMapeoId = 3; // código no contemplado -> cae al caso "Particular": $45000 base, 90% -> 40500
 
     private static readonly DateTime PeriodoDesde = new(2026, 1, 1);
     private static readonly DateTime PeriodoHasta = new(2026, 1, 31);
@@ -96,8 +96,8 @@ public class LiquidacionServiceTests
             PeriodoHasta = PeriodoHasta
         });
 
-        // OSDE: $3200 base * 80% = 2560
-        result.Total.Should().Be(2560m);
+        // OSDE: $14000 base * 80% = 11200
+        result.Total.Should().Be(11200m);
         result.Estado.Should().Be("Pendiente");
         result.ProfesionalNombre.Should().Be("Alejandro Gomez");
     }
@@ -118,8 +118,8 @@ public class LiquidacionServiceTests
             PeriodoHasta = PeriodoHasta
         });
 
-        // OSDE (2560) + PAMI ($2000 * 70% = 1400)
-        result.Total.Should().Be(3960m);
+        // OSDE (11200) + PAMI ($2000 * 70% = 4900)
+        result.Total.Should().Be(16100m);
     }
 
     [Fact]
@@ -135,8 +135,8 @@ public class LiquidacionServiceTests
             PeriodoHasta = PeriodoHasta
         });
 
-        // Codigo "PARTICULAR" no está en el switch: cae al caso default ($4000 * 90% = 3600)
-        result.Total.Should().Be(3600m);
+        // Codigo "PARTICULAR" no está en el switch: cae al caso default ($4000 * 90% = 40500)
+        result.Total.Should().Be(40500m);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class LiquidacionServiceTests
             PeriodoHasta = PeriodoHasta
         });
 
-        result.Total.Should().Be(2560m); // solo el turno de enero
+        result.Total.Should().Be(11200m); // solo el turno de enero
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public class LiquidacionServiceTests
             PeriodoHasta = PeriodoHasta
         });
 
-        result.Total.Should().Be(2560m); // no debe incluir el turno del profesional 2
+        result.Total.Should().Be(11200m); // no debe incluir el turno del profesional 2
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class LiquidacionServiceTests
             PeriodoHasta = PeriodoHasta
         });
 
-        result.Total.Should().Be(2560m); // solo cuenta el turno "Atendido"
+        result.Total.Should().Be(11200m); // solo cuenta el turno "Atendido"
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public class LiquidacionServiceTests
 
         var segunda = await LiquidarEnero(2);
 
-        segunda.Total.Should().Be(2560m);
+        segunda.Total.Should().Be(11200m);
     }
 
     [Fact]
@@ -319,7 +319,7 @@ public class LiquidacionServiceTests
 
         var r = await _service.CrearAsync(new CrearLiquidacionDto { ProfesionalId = 1, PeriodoDesde = PeriodoDesde, PeriodoHasta = PeriodoHasta });
 
-        r.Total.Should().Be(2560m, "solo el turno atendido; los otros todavía no terminaron");
+        r.Total.Should().Be(11200m, "solo el turno atendido; los otros todavía no terminaron");
     }
 
     [Fact]
@@ -346,15 +346,15 @@ public class LiquidacionServiceTests
 
         var r = await servicio.CrearAsync(new CrearLiquidacionDto { ProfesionalId = 1, PeriodoDesde = PeriodoDesde, PeriodoHasta = PeriodoHasta });
 
-        r.Total.Should().Be(2560m);
+        r.Total.Should().Be(11200m);
     }
 
     [Theory]
-    [InlineData("OSDE", 2560)]
-    [InlineData("PAMI", 1400)]
-    [InlineData("IOMA", 1800)]
-    [InlineData("PART", 3600)]
-    [InlineData(null, 3600)]
+    [InlineData("OSDE", 11200)]
+    [InlineData("PAMI", 4900)]
+    [InlineData("IOMA", 6750)]
+    [InlineData("PART", 40500)]
+    [InlineData(null, 40500)]
     public void La_tabla_de_honorarios_es_una_sola(string? codigo, int esperado)
     {
         Vitalis.Domain.Constants.TarifasHonorarios.HonorarioPorConsulta(codigo).Should().Be(esperado);

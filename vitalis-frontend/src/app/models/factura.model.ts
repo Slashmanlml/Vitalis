@@ -54,6 +54,10 @@ export interface TurnoSinFacturar {
   profesionalNombre: string;
   obraSocialId: number;
   obraSocialNombre: string;
+  profesionalId?: number;
+  especialidadNombre?: string;
+  /** La consulta de la especialidad del profesional (la propone el servidor). */
+  prestacionSugeridaId?: number | null;
 }
 
 export interface RegistrarPago {

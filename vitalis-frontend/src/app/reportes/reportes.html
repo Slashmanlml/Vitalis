@@ -18,7 +18,7 @@
   </div>
 
   <!-- Pestañas Principales -->
-  <div class="tabs-nav">
+  <div class="tabs-nav" *ngIf="!soloFinanzas">
     <button 
       class="tab-btn" 
       [class.activa]="pestanaActiva === 'agenda'" 
@@ -93,7 +93,7 @@
             <div><dt>Cancelados</dt><dd>{{ r.actual.cancelados }}</dd></div>
           </dl>
           <p class="comparacion" *ngIf="comparacion" [attr.data-sentido]="comparacion.cancelados.sentido">Cancelados: {{ comparacion.cancelados.texto }}</p>
-          <p class="nota">Vitalis no tiene un estado "ausente": acá se ven juntos los que no vinieron y los que quedaron sin cerrar en la sala.</p>
+          <p class="nota">"No vinieron" lo marca recepción con el botón "No vino" de la sala. "Sin cerrar" son turnos que ya pasaron y nadie marcó.</p>
         </section>
       </div>
 
@@ -195,7 +195,7 @@
       <section class="panel">
         <header class="panel-header">
           <h2>Turnos por mes</h2>
-          <span class="panel-sub">Todo el historial, sin filtro de período</span>
+          <span class="panel-sub">Todo el historial. El mes en curso incluye los turnos ya agendados.</span>
           
         </header>
 
@@ -293,7 +293,7 @@
       <div class="resultado" *ngIf="consultaHecha && !consultando">
         <div class="resultado-cabecera" *ngIf="detalle.length">
           <span><strong>{{ detalle.length }}</strong> turno{{ detalle.length === 1 ? '' : 's' }} · {{ nombreEntidad }}</span>
-          <button class="btn-secondary" (click)="exportarDetalle()">Exportar CSV</button>
+          <button class="btn-secondary" (click)="exportarDetalle()">Exportar a Excel</button>
         </div>
 
         <div class="table-container" *ngIf="detalle.length; else sinResultados">
@@ -341,7 +341,7 @@
         </label>
         <div class="acciones-fechas">
           <button class="btn-primary" (click)="cargarReporteFinanciero()" [disabled]="cargandoFinanciero">
-            {{ cargandoFinanciero ? 'Actualizando...' : 'Filtrar Período' }}
+            {{ cargandoFinanciero ? 'Actualizando...' : 'Ver período' }}
           </button>
           <button class="btn-secondary" (click)="establecerMesActual()">Mes actual</button>
           <button class="btn-secondary" (click)="establecerUltimos30Dias()">Últimos 30 días</button>

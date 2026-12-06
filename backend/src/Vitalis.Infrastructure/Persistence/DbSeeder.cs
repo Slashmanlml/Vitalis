@@ -779,11 +779,11 @@ public static class DbSeeder
         {
             var prestaciones = new List<Prestacion>
             {
-                new() { Nombre = "Consulta Médica General", Codigo = "CONS-GEN", ImporteBase = 3000m, Activa = true },
-                new() { Nombre = "Electrocardiograma (ECG)", Codigo = "ECG", ImporteBase = 4500m, Activa = true },
-                new() { Nombre = "Radiografía de Tórax", Codigo = "RX-TORAX", ImporteBase = 6000m, Activa = true },
-                new() { Nombre = "Análisis Clínicos Completo", Codigo = "LAB-COMP", ImporteBase = 8000m, Activa = true },
-                new() { Nombre = "Ecografía Abdominal", Codigo = "ECO-ABD", ImporteBase = 9000m, Activa = true }
+                new() { Nombre = "Consulta de clínica médica", Codigo = "CONS-GEN", ImporteBase = 45000m, Activa = true },
+                new() { Nombre = "Electrocardiograma (ECG)", Codigo = "ECG", ImporteBase = 25000m, Activa = true },
+                new() { Nombre = "Radiografía de tórax", Codigo = "RX-TORAX", ImporteBase = 35000m, Activa = true },
+                new() { Nombre = "Análisis clínicos completos", Codigo = "LAB-COMP", ImporteBase = 70000m, Activa = true },
+                new() { Nombre = "Ecografía abdominal", Codigo = "ECO-ABD", ImporteBase = 60000m, Activa = true }
             };
 
             context.Prestaciones.AddRange(prestaciones);

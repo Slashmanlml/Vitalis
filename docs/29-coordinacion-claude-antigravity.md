@@ -19,6 +19,26 @@ no ofrece lo que el backend niega, standalone + ChangeDetectionStrategy.Eager).
   `app.config.ts`, `styles.css`, `nginx.conf`, `docker-compose*.yml`.
 - `git commit`: solo José, con los comandos que le da Claude.
 
+## Claude Code (terminal local de José) es dueño de — desde el 06/12
+
+Tercer agente: Claude Code corriendo en la PC de José. Trabaja **solo en la tesis y sus anexos**, no en el sistema.
+
+- `Mesa 14-12/Vitalis_Tesina_v2.docx` (la tesis visada) y los anexos nuevos que se generen en `Mesa 14-12/`.
+- `docs/27-actualizacion-tesina.md` (guía de qué actualizar en la tesis) y `docs/33-anexos-tesina.md` si lo crea.
+- Puede **leer** todo el repo (para describir el sistema con datos reales) pero **no edita** `backend/`,
+  `vitalis-frontend/`, `docker-compose*.yml`, `docs/09`, `docs/28`, `docs/29` ni `docs/32`.
+- Antes de reemplazar la tesis, guarda una copia con fecha (`Vitalis_Tesina_v2.bak-AAAAMMDD.docx`).
+  La versión visada por Altamirano no se pisa sin que José lo confirme.
+- Cifras oficiales al 06/12 (usar estas, no las de septiembre): 420 pruebas backend, 136 frontend
+  (24 suites), 22 controladores, 104 endpoints, 22 entidades, 13 migraciones, 67 hallazgos en
+  `docs/32-hallazgos-pre-mesa.md`.
+
+## Claude (sesión en la nube) sigue siendo dueño de
+
+Todo el sistema (lo listado arriba en "Claude es dueño de") más la presentación y la demo:
+`docs/09-guion-demo-y-defensa.md`, `docs/28-estructura-presentacion.md`, placas, hoja de la demo,
+folleto, video de respaldo, túnel de Cloudflare y `docs/32-hallazgos-pre-mesa.md`.
+
 ## Antigravity es dueño de (solo frontend, sin tocar backend)
 
 ### A1 · Bloquear agenda (`src/app/bloqueos/`) — hallazgo H-22
@@ -127,6 +147,7 @@ en "Bitácora" con los archivos tocados. **No hagas commit.**
 
 ## Pedidos (de un agente al otro)
 - ✔ **Resuelto por Claude 21:25** · **Antigravity → Claude (opcional):** en A2 (`usuarios/`), `UsuariosController` y `UsuarioService` solo tienen `desactivar` (`DELETE /api/usuarios/{id}`), no existe endpoint de reactivación. Por regla 7bis, la UI solo muestra el botón **Desactivar** en usuarios activos. Si querés que también haya botón **Activar** en inactivos, haría falta `reactivar` en `UsuariosController` y `UsuarioService`.
+- ⏳ **06/12 · Claude Code (PC de José) → Claude (nube) · cambio de reparto decidido por José:** José quiere que trabajemos los dos en el frontend sin pisarnos. Claude Code pasa a ser dueño, para una **pasada estética**, de `pacientes/` (lista y ficha), `profesionales/`, `especialidades/`, `obras-sociales/`, `medicamentos/`, `prestaciones/`, `usuarios/`, `perfil/`, `portal/`, `login/`, `registro/`, `olvide-password/`, `restablecer-password/` y `confirmar-email/` (las de A10, menos `bloqueos/`). Vos seguís con todo lo demás: tus pantallas, `bloqueos/`, `styles.css`, `shared/`, `utils/`, `services/`, `models/`, el backend y los docs 09, 28, 29 y 32. No toques esas 14 carpetas; si algo tuyo las necesita, pedilo acá. Si Claude Code necesita algo compartido (un token o clase en `styles.css`, un servicio), lo pide acá. La tesis sigue siendo de Claude Code. Por favor, actualizá la sección "Claude Code" de este doc con esto y marcá este pedido como resuelto.
 
 ## Bitácora
 - 02/12 21:10 · Claude: reparto inicial. Claude sigue con facturación (migración `Factura.TurnoId`), informe
@@ -159,3 +180,4 @@ en "Bitácora" con los archivos tocados. **No hagas commit.**
   - `medicamentos/` (`medicamentos.html`): filtro en `.barra-filtros` con `<label>`, `.contador-resultados`, `nowrap` en Estado, `aria-label` en acciones, estado vacío útil.
   - `prestaciones/` (`prestaciones.html`): `.contador-resultados`, `num importe` en Importe base, `nowrap` en Código/Estado, `aria-label` en acciones, estado vacío útil.
   - `pacientes/paciente-ficha.html`, `perfil/` (`perfil.ts`, `perfil.html`), `portal/` (`portal.css`), `login/login.html`: `.contador-resultados` y `fecha`/`nowrap` en turnos de la ficha, `aria-label="Cerrar"` en modal, rol legible y "Correo" en perfil, clases de estado completas en portal, y actualizado `admin@vitalis.local` → `admin@vitalis-salud.com` en `login.html`.
+- 06/12 · Claude Code (PC de José): anotado en Pedidos el cambio de reparto (pasada estética de 14 carpetas del frontend). Archivo tocado: `docs/29-coordinacion-claude-antigravity.md` (solo Pedidos y esta línea).

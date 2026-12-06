@@ -40,7 +40,7 @@
       <div class="table-container">
         <div class="contador-resultados barra-seg">
           <span>{{ eventosSeguridad.length }} eventos del {{ s.desde | date:'dd/MM/yyyy':'UTC' }} al {{ s.hasta | date:'dd/MM/yyyy':'UTC' }}</span>
-          <select [(ngModel)]="filtroTipoSeguridad" aria-label="Tipo de evento">
+          <select [(ngModel)]="filtroTipoSeguridad" (ngModelChange)="paginaSeguridad = 1" aria-label="Tipo de evento">
             <option value="">Todos los eventos</option>
             <option *ngFor="let t of ['Ingreso','IntentoFallido','Bloqueo','CambioDeContrasena','Desactivacion','Reactivacion','CambioDeRol','AltaDeCuenta']" [value]="t">{{ $any(NOMBRE_EVENTO)[t] }}</option>
           </select>
@@ -48,15 +48,16 @@
         <table class="data-table tabla-traza">
           <thead><tr><th scope="col" class="col-fecha">Fecha y hora</th><th scope="col">Cuenta</th><th scope="col">Evento</th><th scope="col">Hecho por</th></tr></thead>
           <tbody>
-            <tr *ngFor="let e of eventosSeguridad">
+            <tr *ngFor="let e of eventosSeguridadPagina">
               <td class="col-fecha">{{ e.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ e.cuenta }}</td>
+              <td class="col-usuario"><ng-container *ngIf="partesCorreo(e.cuenta) as c"><span class="cuenta">{{ c[0] }}</span><span class="dominio" *ngIf="c[1]">{{ c[1] }}</span></ng-container></td>
               <td><span class="evento-seg" [class.alerta]="e.tipo === 'IntentoFallido' || e.tipo === 'Bloqueo'">{{ NOMBRE_EVENTO[e.tipo] }}</span><span class="sub" *ngIf="e.detalle"> · {{ e.detalle }}</span></td>
               <td>{{ e.autor ? nombreUsuario(e.autor) : 'La misma cuenta' }}</td>
             </tr>
             <tr *ngIf="!eventosSeguridad.length"><td colspan="4" class="empty-state">No hubo eventos de ese tipo en el período.</td></tr>
           </tbody>
         </table>
+        <app-paginador [total]="eventosSeguridad.length" [pagina]="paginaSeguridad" [tamanio]="tamanioSeguridad" (paginaChange)="paginaSeguridad = $event"></app-paginador>
       </div>
       <p class="nota-seg">Los intentos con un correo que no existe no se pueden atribuir a una cuenta: quedan en el registro técnico del servidor.</p>
     </ng-container>
@@ -137,7 +138,7 @@
       <tbody>
         <tr *ngFor="let log of logs">
           <td class="col-fecha">{{ log.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
-          <td><span class="cell-email">{{ nombreUsuario(log.usuarioEmail) }}</span></td>
+          <td class="col-usuario"><ng-container *ngIf="partesCorreo(nombreUsuario(log.usuarioEmail)) as c"><span class="cuenta">{{ c[0] }}</span><span class="dominio" *ngIf="c[1]">{{ c[1] }}</span></ng-container></td>
           <td>
             <span class="action-badge" [ngClass]="{
               'badge-crear': log.accion === 'CREAR',

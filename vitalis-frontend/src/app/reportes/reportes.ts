@@ -7,7 +7,6 @@ import { ReporteFacturacionService, ResumenFinanciero, FacturacionPorObraSocialI
 import { ProfesionalService } from '../services/profesional.service';
 import { PacienteService } from '../services/paciente.service';
 import { ObraSocialService } from '../services/obra-social.service';
-import { CsvExportService } from '../services/csv-export.service';
 import { PrintService } from '../services/print.service';
 import { RouterModule } from '@angular/router';
 import { Profesional } from '../models/profesional.model';
@@ -15,6 +14,8 @@ import { Paciente } from '../models/paciente.model';
 import { ObraSocial } from '../models/obra-social.model';
 import { Turno } from '../models/turno.model';
 import { fechaLocalISO } from '../utils/fechas';
+import { descargarXlsx } from '../utils/xlsx';
+import { rolActual } from '../utils/permisos';
 
 export interface Barra {
   etiqueta: string;
@@ -55,6 +56,12 @@ type PestanaReporte = 'agenda' | 'financiero';
 })
 export class ReportesComponent implements OnInit {
   pestanaActiva: PestanaReporte = 'agenda';
+  /**
+   * Facturación ve solo el informe financiero de su sector (H-65, 03/12): los
+   * endpoints de ReportesFacturacion ya admiten su rol; la agenda sigue siendo
+   * del administrador (ReportesController).
+   */
+  readonly soloFinanzas = rolActual() === 'Facturacion';
 
   // --- Reporte de agenda por período (H-25) ---
   reporteAgenda: ReporteAgenda | null = null;
@@ -117,13 +124,17 @@ export class ReportesComponent implements OnInit {
     private profesionalService: ProfesionalService,
     private pacienteService: PacienteService,
     private obraSocialService: ObraSocialService,
-    private csvExportService: CsvExportService,
     private printService: PrintService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.inicializarFechasFinanciero();
+    if (this.soloFinanzas) {
+      this.pestanaActiva = 'financiero';
+      this.cargarReporteFinanciero();
+      return;
+    }
     this.periodoAgenda('mes');
     this.cargarEstadisticas();
     this.cargarReporteFinanciero();
@@ -461,15 +472,19 @@ export class ReportesComponent implements OnInit {
 
   exportarDetalle() {
     if (!this.detalle.length) return;
-    const filas = this.detalle.map(t => ({
-      'Fecha': new Date(t.fechaHora).toLocaleDateString('es-AR'),
-      'Hora': new Date(t.fechaHora).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
-      'Paciente': t.pacienteNombre,
-      'Profesional': t.profesionalNombre,
-      'Obra Social': t.obraSocialNombre,
-      'Estado': t.estado
-    }));
-    this.csvExportService.exportToCSV(filas, `reporte_${this.dimension}_${this.marcaDeTiempo()}`);
+    descargarXlsx({
+      nombreHoja: 'Turnos',
+      titulo: 'Vitalis · Detalle de turnos',
+      subtitulo: `Exportado el ${new Date().toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' })} · ${this.detalle.length} turnos`,
+      columnas: [
+        { titulo: 'Fecha y hora', ancho: 17, tipo: 'fechaHora' },
+        { titulo: 'Paciente', ancho: 28 },
+        { titulo: 'Profesional', ancho: 24 },
+        { titulo: 'Obra social', ancho: 18 },
+        { titulo: 'Estado', ancho: 14 }
+      ],
+      filas: this.detalle.map(t => [new Date(t.fechaHora), t.pacienteNombre, t.profesionalNombre, t.obraSocialNombre, t.estado])
+    }, `reporte_${this.dimension}_${this.marcaDeTiempo()}`);
   }
 
   /**

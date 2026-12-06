@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injectable, OnDestroy, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, Injectable, OnDestroy, signal } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { NavigationEnd, NavigationStart, Router, RouterLink } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
@@ -148,6 +148,53 @@ export class MigasComponent implements OnDestroy {
   volver() {
     if (this.navegaciones > 1 && !this.detalle()) this.location.back();
     else this.router.navigateByUrl(this.destinoVolver.ruta);
+  }
+
+  /**
+   * Teclado en todo el panel (06/12, pedido de José):
+   * - Esc cierra el modal abierto; si el foco está en un campo, primero lo
+   *   suelta; y si no hay nada abierto, vuelve como el botón "Volver".
+   * - Enter dentro de un modal confirma con su botón principal (no en textos
+   *   largos, donde Enter baja de renglón).
+   * Lo que ya manejó un componente (la lista del buscador, por ejemplo) llega
+   * con defaultPrevented y no se toca.
+   */
+  @HostListener('document:keydown', ['$event'])
+  alTeclado(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') this.alEscape(e);
+    else if (e.key === 'Enter' && !e.shiftKey) this.alEnter(e);
+  }
+
+  private alEscape(e: KeyboardEvent) {
+    const modales = document.querySelectorAll<HTMLElement>('.modal-overlay');
+    const modal = modales[modales.length - 1];
+    if (modal) {
+      e.preventDefault();
+      modal.click();
+      return;
+    }
+    const activo = document.activeElement as HTMLElement | null;
+    if (activo && activo.matches('input, textarea, select, [contenteditable="true"]')) {
+      e.preventDefault();
+      activo.blur();
+      return;
+    }
+    // En la atención en curso, Esc no saca a la médica de un formulario a medio escribir.
+    if (!this.pantalla || this.clave === 'inicio' || this.clave?.startsWith('atencion')) return;
+    e.preventDefault();
+    this.volver();
+  }
+
+  private alEnter(e: KeyboardEvent) {
+    const campo = e.target as HTMLElement | null;
+    if (!campo || !campo.matches('input, select') || campo.matches('input[type="checkbox"], input[type="radio"], input[type="file"]')) return;
+    const modal = campo.closest('.modal-overlay');
+    if (!modal) return;
+    const confirmar = modal.querySelector<HTMLButtonElement>('.modal-footer .btn-primary, .modal-footer .btn-danger');
+    if (!confirmar) return;
+    e.preventDefault();
+    if (!confirmar.disabled) confirmar.click();
   }
 
   ngOnDestroy() { this.sub.unsubscribe(); }

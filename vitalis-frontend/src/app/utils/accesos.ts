@@ -38,7 +38,8 @@ export const ACCESOS: Record<Pantalla, string[]> = {
   'facturacion': [ADMIN, FACTURACION],
   'liquidaciones': [ADMIN, FACTURACION],
   'prestaciones': [ADMIN, FACTURACION],
-  'reportes': [ADMIN],
+  // Facturación ve solo la pestaña financiera (H-65, decidido por José el 06/12).
+  'reportes': [ADMIN, FACTURACION],
   'profesionales': [ADMIN, RECEPCION, FACTURACION],
   'medicamentos': [ADMIN, MEDICO],
   // Catálogos administrativos: no son del ámbito del médico (03/12).

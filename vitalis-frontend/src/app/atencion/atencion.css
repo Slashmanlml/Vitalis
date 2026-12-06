@@ -11,7 +11,7 @@
   width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
   background: var(--color-primary-bg); color: var(--color-primary); font-weight: 700; font-size: 1.1rem;
 }
-.ficha-rotulo { margin: 0; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.ficha-rotulo { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
 .ficha h1 { margin: 2px 0 4px; font-family: var(--font-display); font-size: 1.75rem; font-weight: 500; color: var(--text-primary); }
 .ficha-datos { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-secondary); font-size: 0.9rem; }
 .estado-turno {
@@ -29,7 +29,7 @@
 .alergias.sin .alergias-titulo { color: var(--text-secondary); font-weight: 500; }
 .alergia { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-color); }
 .alergia.grave { border-color: var(--color-danger); }
-.alergia .insignia { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-danger); font-weight: 700; }
+.alergia .insignia { font-size: 0.72rem; color: var(--color-danger); font-weight: 700; }
 .alergia .reaccion { font-size: 0.8rem; color: var(--text-secondary); }
 
 .no-atendible { padding: 16px; border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary); }
@@ -69,7 +69,7 @@
 .lista strong { color: var(--text-primary); font-weight: 600; }
 .lista span { color: var(--text-secondary); font-size: 0.84rem; }
 .grupo { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
-.grupo-tipo { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.grupo-tipo { font-size: 0.75rem; color: var(--text-muted); }
 .grupo-item { font-size: 0.88rem; color: var(--text-primary); }
 
 .acciones {

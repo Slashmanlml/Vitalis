@@ -121,7 +121,7 @@ public class FacturaService : IFacturaService
     public async Task<List<TurnoSinFacturarDto>> ObtenerTurnosSinFacturarAsync(int dias = 60)
     {
         var desde = DateTime.UtcNow.AddDays(-Math.Clamp(dias, 1, 365));
-        return await _context.Turnos
+        var pendientes = await _context.Turnos
             .Where(t => t.Estado == EstadosTurno.Atendido && t.FechaHora >= desde
                         && !_context.Facturas.Any(f => f.TurnoId == t.Id))
             .OrderByDescending(t => t.FechaHora)
@@ -131,11 +131,29 @@ public class FacturaService : IFacturaService
                 FechaHora = t.FechaHora,
                 PacienteId = t.PacienteId,
                 PacienteNombre = t.Paciente!.Nombre + " " + t.Paciente.Apellido,
+                ProfesionalId = t.ProfesionalId,
                 ProfesionalNombre = t.Profesional!.Nombre + " " + t.Profesional.Apellido,
+                EspecialidadNombre = t.Profesional.Especialidad != null ? t.Profesional.Especialidad.Nombre : string.Empty,
                 ObraSocialId = t.ObraSocialId,
                 ObraSocialNombre = t.ObraSocial!.Nombre
             })
             .ToListAsync();
+
+        // Cada atención propone la consulta de su especialidad (06/12); si el
+        // catálogo no la tiene activa, la consulta general. Facturación la puede
+        // cambiar y sumar prácticas: es una sugerencia, el precio lo pone el servidor al crear.
+        var activas = await _context.Prestaciones.Where(p => p.Activa)
+            .Select(p => new { p.Id, p.Codigo }).ToListAsync();
+        var porCodigo = activas.GroupBy(p => p.Codigo, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var t in pendientes)
+        {
+            t.PrestacionSugeridaId =
+                porCodigo.TryGetValue(CatalogoPrestaciones.ConsultaDe(t.EspecialidadNombre), out var id) ? id
+                : porCodigo.TryGetValue(CatalogoPrestaciones.ConsultaGeneral, out var general) ? general
+                : null;
+        }
+        return pendientes;
     }
 
     public async Task<FacturaDto> RegistrarPagoAsync(RegistrarPagoDto dto)

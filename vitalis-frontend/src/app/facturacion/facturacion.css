@@ -23,7 +23,7 @@
 .importe.debe { color: var(--color-danger); font-weight: 600; }
 
 .resumen-atencion { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; padding: 12px; border-radius: var(--radius-md); background: var(--bg-secondary); }
-.resumen-atencion dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.resumen-atencion dt { font-size: 0.75rem; color: var(--text-muted); }
 .resumen-atencion dd { margin: 2px 0 0; font-weight: 600; color: var(--text-primary); }
 .items { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .item { display: grid; grid-template-columns: minmax(0, 1fr) 80px 120px 36px; gap: 8px; align-items: center; }
@@ -43,7 +43,7 @@
 /* ---- Comprobante (tokens de papel) ---- */
 .comprobante-oculto { display: none; }
 .cp-encabezado { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2px solid var(--paper-accent); margin-bottom: 14px; }
-.cp-marca { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-accent); font-weight: 700; }
+.cp-marca { font-size: 11px; color: var(--paper-accent); font-weight: 700; }
 .cp-titulo { font-size: 20px; font-weight: 700; color: var(--paper-text); }
 .cp-numero { font-size: 12px; text-align: right; color: var(--paper-text-muted); }
 .cp-datos, .cp-items { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 12px; color: var(--paper-text); }
@@ -55,3 +55,8 @@
 .cp-total td { font-weight: 700; border-top: 2px solid var(--paper-border); }
 .cp-pagos, .cp-saldo { font-size: 12px; color: var(--paper-text); margin: 6px 0; }
 .cp-leyenda { margin-top: 16px; padding: 8px 10px; border: 1px solid var(--paper-border); background: var(--paper-highlight-bg); color: var(--paper-highlight-text); font-size: 10.5px; border-radius: 3px; }
+
+/* Filtros de atenciones por facturar y "abrir la siguiente" (06/12) */
+.filtros-pendientes { margin: 4px 0 10px; }
+.p-prof .sub { display: block; font-size: 0.78rem; color: var(--text-muted); }
+.seguir { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; }

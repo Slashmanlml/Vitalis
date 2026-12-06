@@ -208,7 +208,8 @@ export class BloqueosComponent implements OnInit {
   }
 
   etiquetaDiaCorto(iso: string): string {
-    return desdeFechaLocalISO(iso).toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+    const d = desdeFechaLocalISO(iso).toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+    return d.charAt(0).toUpperCase() + d.slice(1);
   }
 
   numeroDia(iso: string): number {

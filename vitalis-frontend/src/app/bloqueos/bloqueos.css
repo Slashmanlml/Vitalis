@@ -63,7 +63,7 @@
 }
 .dia-btn:hover { border-color: var(--color-primary); }
 .dia-btn.elegido { background: var(--color-primary); border-color: var(--color-primary); color: var(--text-on-color); }
-.dia-sem { font-size: .7rem; text-transform: uppercase; opacity: .85; }
+.dia-sem { font-size: .7rem; opacity: .85; }
 .dia-num { font-size: 1.05rem; font-weight: 700; }
 
 .otra-fecha {

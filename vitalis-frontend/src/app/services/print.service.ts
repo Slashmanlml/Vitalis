@@ -15,12 +15,6 @@ export class PrintService {
       return;
     }
 
-    const win = window.open('', '_blank');
-    if (!win) {
-      console.error('El navegador bloqueó la ventana de impresión (ventanas emergentes).');
-      return;
-    }
-
     // El titulo suele incluir el nombre del paciente. Se escapa antes de
     // insertarlo en el documento: document.write interpreta HTML, y un nombre
     // como "<img src=x onerror=...>" se ejecutaria en una ventana del mismo
@@ -38,7 +32,7 @@ export class PrintService {
         : s.outerHTML)
       .join('\n');
 
-    win.document.write(`
+    const html = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -62,7 +56,7 @@ export class PrintService {
           .print-header h1 { margin: 0; font-size: 20px; color: var(--paper-text); }
           .print-header p { margin: 4px 0 0; color: var(--paper-text-muted); font-size: 13px; }
           table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-          th { background: var(--paper-bg-soft); padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--paper-text-muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 2px solid var(--paper-border-light); }
+          th { background: var(--paper-bg-soft); padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--paper-text-muted); border-bottom: 2px solid var(--paper-border-light); }
           td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--paper-border-light); }
           .print-footer { margin-top: 40px; text-align: center; color: var(--paper-text-muted); font-size: 11px; border-top: 1px solid var(--paper-border-light); padding-top: 15px; }
           @media print {
@@ -89,8 +83,27 @@ export class PrintService {
         </div>`}
       </body>
       </html>
-    `);
-    win.document.close();
+    `;
+
+    // Se imprime desde un iframe oculto y no desde una ventana nueva: antes se
+    // abría una pestaña "about:blank" con la hoja, que quedaba abierta y
+    // confundía (03/12, pedido de José). El iframe es del mismo origen, hereda
+    // la CSP y desaparece al terminar.
+    const marco = document.createElement('iframe');
+    marco.setAttribute('aria-hidden', 'true');
+    marco.setAttribute('tabindex', '-1');
+    marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    document.body.appendChild(marco);
+    const win = marco.contentWindow;
+    const doc = marco.contentDocument;
+    if (!win || !doc) {
+      console.error('No se pudo preparar la hoja de impresión.');
+      marco.remove();
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
 
     // La orden de imprimir sale de esta ventana y no de un <script> escrito
     // dentro de la nueva. Antes iba un script embebido: la ventana en blanco
@@ -98,15 +111,29 @@ export class PrintService {
     // bloquea los scripts en línea, así que con nginx el diálogo de impresión
     // nunca aparecía. En desarrollo (ng serve, sin CSP) sí andaba, por eso no
     // se notó. Se espera a que carguen las hojas de estilo copiadas.
+    // El nombre que propone "Guardar como PDF" sale del título de la página:
+    // mientras dura la impresión se usa el del documento.
+    const tituloOriginal = document.title;
     let impreso = false;
+    let limpiado = false;
+    const limpiar = () => {
+      if (limpiado) return;
+      limpiado = true;
+      document.title = tituloOriginal;
+      setTimeout(() => marco.remove(), 300);
+    };
     const disparar = () => {
-      if (impreso || win.closed) return;
+      if (impreso) return;
       impreso = true;
+      document.title = titulo;
       win.focus();
       win.print();
+      // print() bloquea hasta que se cierra el diálogo en la mayoría de los
+      // navegadores; afterprint cubre a los que no.
+      setTimeout(limpiar, 1000);
     };
-    win.onafterprint = () => win.close();
-    win.addEventListener('load', () => setTimeout(disparar, 100));
+    win.addEventListener('afterprint', limpiar);
+    marco.addEventListener('load', () => setTimeout(disparar, 100));
     setTimeout(disparar, 800);
   }
 
