@@ -48,6 +48,29 @@ services:
     restart: unless-stopped
     container_name: vitalis-mesa-frontend
 
+  # Copia de seguridad: una al arrancar y una por día de la base y los adjuntos,
+  # en Vitalis/respaldos/automaticos (fuera del contenedor y del repositorio).
+  # Se guardan 14 días. Ver scripts/respaldo.
+  respaldo:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    container_name: vitalis-mesa-respaldo
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: vitalis
+      PGPASSWORD: ${POSTGRES_PASSWORD:-vitalis_local}
+      DIAS: "14"
+      TZ: "<-03>3"
+    volumes:
+      - ../respaldos/automaticos:/respaldos
+      - archivos-subidos:/adjuntos:ro
+      - ./scripts/respaldo/respaldo.sh:/respaldo.sh:ro
+    entrypoint: ["/bin/sh", "/respaldo.sh", "ciclo"]
+
   tunel:
     restart: unless-stopped
     image: cloudflare/cloudflared:2026.10.7
