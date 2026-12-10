@@ -802,3 +802,8 @@
 /* Con "Atender" la fila suma una cuarta columna en vez de saltar de renglón. */
 .lista-proximos li:has(.proximo-accion) { grid-template-columns: 64px minmax(0, 1fr) auto auto; }
 .lista-proximos .proximo-accion { margin-left: 0; }
+
+/* Inicio de Facturación: qué falta facturar y qué falta cobrar (06/12). */
+.lista-cobros li { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.cobro-importe { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.tarjeta-pie { display: inline-block; margin-top: 0.75rem; }

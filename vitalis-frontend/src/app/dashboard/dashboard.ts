@@ -135,12 +135,20 @@ export class DashboardComponent implements OnInit {
 
   /** Frase de la bajada cuando el inicio muestra cobros en vez de turnos. */
   bajadaCobros = '';
+  /** Atenciones ya hechas que esperan su factura (las más viejas primero). */
+  porFacturar: FilaCobro[] = [];
+  porFacturarTotal = 0;
+  /** Facturas con saldo, de la más antigua a la más nueva. */
+  saldosAntiguos: FilaCobro[] = [];
 
   cargarResumenCobros() {
     this.cargando = true;
     this.hoyTexto = this.formatearFechaLarga(new Date());
-    this.facturaService.obtenerTodas().subscribe({
-      next: (facturas) => {
+    forkJoin({
+      facturas: this.facturaService.obtenerTodas(),
+      sinFacturar: this.facturaService.obtenerSinFacturar()
+    }).subscribe({
+      next: ({ facturas, sinFacturar }) => {
         const pagado = (f: { pagos: { importe: number }[] }) => f.pagos.reduce((s, p) => s + p.importe, 0);
         const conSaldo = facturas.filter(f => f.estado !== 'Pagada');
         const porCobrar = conSaldo.reduce((s, f) => s + (f.total - pagado(f)), 0);
@@ -163,6 +171,27 @@ export class DashboardComponent implements OnInit {
           { etiqueta: 'Cobrado este mes', valor: cobradoMes, texto: this.moneda(cobradoMes), tono: 'success' },
           { etiqueta: 'Facturas del mes', valor: emitidasMes, tono: 'neutro' }
         ];
+        const diaMes = (fecha: string) =>
+          new Date(fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+        const viejoPrimero = (a: string, b: string) => new Date(a).getTime() - new Date(b).getTime();
+        this.porFacturarTotal = sinFacturar.length;
+        this.porFacturar = [...sinFacturar]
+          .sort((a, b) => viejoPrimero(a.fechaHora, b.fechaHora))
+          .slice(0, 5)
+          .map(t => ({
+            fecha: diaMes(t.fechaHora),
+            paciente: t.pacienteNombre,
+            detalle: [t.especialidadNombre ?? t.profesionalNombre, t.obraSocialNombre].filter(Boolean).join(', ')
+          }));
+        this.saldosAntiguos = [...conSaldo]
+          .sort((a, b) => viejoPrimero(a.fecha, b.fecha))
+          .slice(0, 5)
+          .map(f => ({
+            fecha: diaMes(f.fecha),
+            paciente: f.pacienteNombre,
+            detalle: `Factura ${f.id}${f.obraSocialNombre ? ', ' + f.obraSocialNombre : ''}`,
+            importe: this.moneda(f.total - pagado(f))
+          }));
         this.bajadaCobros = conSaldo.length === 0
           ? 'No hay facturas con saldo pendiente.'
           : `${conSaldo.length} factura${conSaldo.length === 1 ? '' : 's'} con saldo: ${this.moneda(porCobrar)} por cobrar.`;
@@ -402,4 +431,12 @@ export interface TurnoProximo {
   profesional: string;
   estado: string;
   clase: string;
+}
+
+/** Una fila de las listas del inicio de Facturación. */
+interface FilaCobro {
+  fecha: string;
+  paciente: string;
+  detalle: string;
+  importe?: string;
 }

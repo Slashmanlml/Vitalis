@@ -169,6 +169,51 @@
             <span class="indicador-detalle" *ngIf="i.detalle">{{ i.detalle }}</span>
           </div>
         </section>
+
+        <div class="panel-grilla">
+          <section class="tarjeta">
+            <header class="tarjeta-header">
+              <h3>Atenciones por facturar</h3>
+              <span class="tarjeta-sub" *ngIf="porFacturarTotal">
+                {{ porFacturarTotal }} en total, las más antiguas primero
+              </span>
+            </header>
+            <ul class="lista-proximos lista-cobros" *ngIf="porFacturar.length; else sinPorFacturar">
+              <li *ngFor="let f of porFacturar">
+                <span class="proximo-hora">{{ f.fecha }}</span>
+                <span class="proximo-datos">
+                  <strong>{{ f.paciente }}</strong>
+                  <em>{{ f.detalle }}</em>
+                </span>
+              </li>
+            </ul>
+            <ng-template #sinPorFacturar>
+              <p class="vacio">Todas las atenciones de los últimos 60 días ya tienen su factura.</p>
+            </ng-template>
+            <a class="ver-agenda tarjeta-pie" *ngIf="porFacturar.length" routerLink="/dashboard/facturacion">Facturarlas una por una</a>
+          </section>
+
+          <section class="tarjeta">
+            <header class="tarjeta-header">
+              <h3>Saldos más antiguos</h3>
+              <span class="tarjeta-sub" *ngIf="saldosAntiguos.length">Para cobrar primero</span>
+            </header>
+            <ul class="lista-proximos lista-cobros" *ngIf="saldosAntiguos.length; else sinSaldos">
+              <li *ngFor="let f of saldosAntiguos">
+                <span class="proximo-hora">{{ f.fecha }}</span>
+                <span class="proximo-datos">
+                  <strong>{{ f.paciente }}</strong>
+                  <em>{{ f.detalle }}</em>
+                </span>
+                <span class="cobro-importe">{{ f.importe }}</span>
+              </li>
+            </ul>
+            <ng-template #sinSaldos>
+              <p class="vacio">No hay facturas con saldo pendiente.</p>
+            </ng-template>
+            <a class="ver-agenda tarjeta-pie" *ngIf="puede('reportes')" routerLink="/dashboard/reportes">Ver finanzas</a>
+          </section>
+        </div>
       </ng-container>
 
       <ng-container *ngIf="!cargando && veAgenda">
