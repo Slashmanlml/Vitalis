@@ -825,3 +825,7 @@
 .btn-flow-absent { background: transparent; color: var(--text-muted); border: 1px solid var(--border-color); }
 .btn-flow-absent:hover { color: var(--text-main); border-color: var(--text-muted); }
 .dot-muted { background: var(--text-muted); }
+
+/* H-85: recepción ve que la atención la registra la médica, no ella. */
+.en-consulta-recepcion { flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.25; }
+.en-consulta-recepcion small { font-size: 0.76rem; font-weight: 500; color: var(--text-secondary); }

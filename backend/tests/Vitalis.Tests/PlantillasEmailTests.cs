@@ -110,4 +110,23 @@ public class PlantillasEmailTests
 
         (asunto + cuerpo).Should().NotContain("Amlodipina").And.NotContain("Hipertensión");
     }
+
+    /// <summary>
+    /// H-85 (10/12): los correos prometían "pedir y cancelar turnos desde el
+    /// portal", y el portal no lo permite (la agenda la maneja recepción).
+    /// Un correo no ofrece lo que el sistema no hace.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EventosDeTurnos))]
+    public void Ningun_correo_promete_pedir_o_cancelar_turnos_desde_el_portal(string evento)
+    {
+        foreach (var e in new[] { evento, EventoNotificacion.BienvenidaPaciente })
+        {
+            var (_, html) = PlantillasEmail.Generar(e, DatosTurno());
+            var cuerpo = WebUtility.HtmlDecode(html);
+            cuerpo.Should().NotContain("desde el portal de pacientes o avisale")
+                .And.NotContain("podés pedir y cancelar turnos");
+            html.Should().Contain("lang='es'", "así el lector de correo no ofrece traducirlo");
+        }
+    }
 }

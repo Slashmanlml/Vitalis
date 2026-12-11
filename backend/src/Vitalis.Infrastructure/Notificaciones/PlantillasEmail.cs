@@ -29,7 +29,7 @@ public static class PlantillasEmail
                     $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
                     <p>Registramos tu turno. El consultorio te va a avisar cuando quede confirmado.</p>
                     {DatosDelTurno(profNombre, especialidad, fechaHora)}
-                    <p style='font-size: 13px; color: #475569;'>Si no podés asistir, cancelalo desde el portal de pacientes o avisale a recepción, así el horario queda para otra persona.</p>"
+                    <p style='font-size: 13px; color: #475569;'>Si no podés asistir, avisale a recepción respondiendo este correo, así el horario queda para otra persona.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -76,7 +76,7 @@ public static class PlantillasEmail
                     $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
                     <p>Te recordamos tu próximo turno.</p>
                     {DatosDelTurno(profNombre, especialidad, fechaHora)}
-                    <p style='font-size: 13px; color: #475569;'>Si no podés asistir, cancelalo desde el portal de pacientes o avisale a recepción.</p>"
+                    <p style='font-size: 13px; color: #475569;'>Si no podés asistir, avisale a recepción respondiendo este correo.</p>"
                 );
                 return (asunto, cuerpo);
             }
@@ -140,7 +140,7 @@ public static class PlantillasEmail
                     "Te damos la bienvenida",
                     "#0f766e",
                     $@"<p>Hola <strong>{WebUtility.HtmlEncode(pacNombre)}</strong>,</p>
-                    <p>Ya tenés tu cuenta en el portal de pacientes. Desde ahí podés pedir y cancelar turnos, y ver tus indicaciones y recetas.</p>
+                    <p>Ya tenés tu cuenta en el portal de pacientes. Desde ahí ves tus turnos, tus indicaciones y tus recetas. Para pedir o cancelar un turno, comunicate con recepción.</p>
                     <p style='font-size: 13px; color: #475569;'>Si no fuiste vos quien creó esta cuenta, avisale a recepción.</p>"
                 );
                 return (asunto, cuerpo);
@@ -250,7 +250,7 @@ public static class PlantillasEmail
 
     private static string FormatearContenedor(string titulo, string colorCabecera, string contenidoHtml)
     {
-        return $@"<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; background: #f8fafc; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;'>
+        return $@"<div lang='es' style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; background: #f8fafc; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;'>
             <div style='background: {colorCabecera}; color: #ffffff; padding: 20px; text-align: center;'>
                 <h2 style='margin: 0; font-size: 20px; font-weight: 700;'>{WebUtility.HtmlEncode(titulo)}</h2>
             </div>

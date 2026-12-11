@@ -10,12 +10,12 @@
       <div class="ficha-principal">
         <div class="iniciales" aria-hidden="true">{{ paciente.nombre[0] }}{{ paciente.apellido[0] }}</div>
         <div>
-          <p class="ficha-rotulo">Atención en curso · {{ turno.fechaHora | date:'HH:mm' }} hs</p>
+          <p class="ficha-rotulo">Atención en curso, turno de las {{ turno.fechaHora | date:'HH:mm' }}</p>
           <h1>{{ paciente.nombre }} {{ paciente.apellido }}</h1>
           <p class="ficha-datos">
             <span>{{ edad }} años</span>
             <span>DNI {{ dni }}</span>
-            <span>{{ turno.obraSocialNombre }}<ng-container *ngIf="paciente.numeroAfiliado && turno.obraSocialId === paciente.obraSocialId"> · afiliado {{ paciente.numeroAfiliado }}</ng-container></span>
+            <span>{{ turno.obraSocialNombre }}<ng-container *ngIf="paciente.numeroAfiliado && turno.obraSocialId === paciente.obraSocialId">, afiliado {{ paciente.numeroAfiliado }}</ng-container></span>
           </p>
         </div>
       </div>
@@ -89,7 +89,7 @@
                 <select [id]="'med-' + i" [(ngModel)]="item.medicamentoId"
                         [class.input-invalid]="intentoFinalizar && !item.medicamentoId">
                   <option [ngValue]="0" disabled>Elegí el medicamento</option>
-                  <option *ngFor="let m of medicamentos" [ngValue]="m.id">{{ m.nombre }}{{ m.presentacion ? ' · ' + m.presentacion : '' }}</option>
+                  <option *ngFor="let m of medicamentos" [ngValue]="m.id">{{ m.nombre }}{{ m.presentacion ? ', ' + m.presentacion : '' }}</option>
                 </select>
               </div>
               <div class="form-group cantidad">
@@ -145,7 +145,7 @@
         <section class="tarjeta">
           <h2>Medicación reciente</h2>
           <ul class="lista" *ngIf="medicacionReciente.length; else sinMedicacion">
-            <li *ngFor="let m of medicacionReciente"><strong>{{ m.nombre }}</strong> <span>{{ m.detalle }} · {{ m.fecha | date:'dd/MM' }}</span></li>
+            <li *ngFor="let m of medicacionReciente"><strong>{{ m.nombre }}</strong> <span>{{ m.detalle }}, el {{ m.fecha | date:'dd/MM' }}</span></li>
           </ul>
           <ng-template #sinMedicacion><p class="ayuda">Sin recetas en los últimos 90 días.</p></ng-template>
         </section>
@@ -165,7 +165,10 @@
 
     <footer class="acciones" *ngIf="puedeAtender">
       <span class="faltante" aria-live="polite">{{ intentoFinalizar ? faltante : '' }}</span>
-      <button type="button" class="btn-secondary" (click)="volver()">Volver a la sala</button>
+      <button type="button" class="btn-secondary" *ngIf="puedeDevolverASala" (click)="devolverASala()"
+              title="Se llamó por error o el paciente se fue: el turno vuelve a la sala sin registrar atención">Devolver a la sala</button>
+      <button type="button" class="btn-secondary" (click)="volver()"
+              title="El paciente sigue en el consultorio; retomás desde Continuar atención">Salir sin finalizar</button>
       <button type="button" class="btn-primary" (click)="finalizar()" [disabled]="guardando">
         {{ guardando ? 'Guardando…' : 'Finalizar atención' }}
       </button>

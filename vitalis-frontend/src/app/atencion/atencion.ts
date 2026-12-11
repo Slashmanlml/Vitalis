@@ -270,7 +270,41 @@ export class AtencionComponent implements OnInit {
   }
 
   volver() {
-    if (this.hayCambios && !confirm('Hay datos sin guardar en esta atención. ¿Volver a la sala de espera igual?')) return;
+    if (this.hayCambios && !confirm('Hay datos sin guardar en esta atención. ¿Salir igual? El paciente sigue en el consultorio y podés retomar desde "Continuar atención".')) return;
     this.router.navigate(['/dashboard/sala-espera']);
+  }
+
+  /** Se puede devolver a la sala a quien está en el consultorio sin atención registrada. */
+  get puedeDevolverASala(): boolean {
+    return this.turno?.estado === 'En Atencion' && !this.guardando;
+  }
+
+  /**
+   * H-85 (10/12): si se llamó al paciente por error, o salió antes de ser
+   * atendido, el turno quedaba trabado "En consulta". El servidor ya permitía
+   * a la médica pasar En atención → En espera; faltaba el botón.
+   */
+  devolverASala() {
+    if (!this.turno || !this.puedeDevolverASala) return;
+    const nombre = this.paciente ? `${this.paciente.nombre} ${this.paciente.apellido}` : 'el paciente';
+    const aviso = this.hayCambios ? ' Lo que escribiste en esta atención no se guarda.' : '';
+    if (!confirm(`¿Devolver a ${nombre} a la sala de espera? La atención no se registra y el turno vuelve a "En sala".${aviso}`)) return;
+    const t = this.turno;
+    const dto: EditarTurno = {
+      pacienteId: t.pacienteId, profesionalId: t.profesionalId, obraSocialId: t.obraSocialId,
+      fechaHora: t.fechaHora, confirmado: true, estado: 'En Espera'
+    };
+    this.guardando = true;
+    this.turnoService.editar(t.id, dto).subscribe({
+      next: () => {
+        this.toast.info(`${nombre} volvió a la sala de espera.`);
+        this.router.navigate(['/dashboard/sala-espera']);
+      },
+      error: err => {
+        console.error('No se pudo devolver el turno a la sala', err);
+        this.guardando = false;
+        this.cdr.detectChanges();
+      }
+    });
   }
 }

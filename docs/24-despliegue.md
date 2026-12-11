@@ -65,6 +65,8 @@ Recomendado en el dominio, apenas comprado:
 
 ### 3.2 Correo: Zoho Mail para personas, ZeptoMail para el sistema
 
+> **Actualización 10/12/2026:** el sistema envía por **Resend** (`smtp.resend.com`, puerto 587, usuario `resend`; plan gratuito: 100 correos por día). Los pasos de ZeptoMail quedan como antecedente; las casillas siguen en Zoho.
+
 Se usan dos servicios de Zoho, a propósito:
 
 | Servicio | Para qué | Casillas |

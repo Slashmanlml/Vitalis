@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TurnoService } from '../services/turno.service';
+import { ToastService } from '../services/toast.service';
 import { Turno } from '../models/turno.model';
 import { esDelDiaLocal } from '../utils/fechas';
 import { ROLES_PANTALLA_SALA } from '../guards/auth.guard';
@@ -46,7 +47,8 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
   constructor(
     private router: Router,
     private turnoService: TurnoService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private toast: ToastService
   ) {}
 
   ngOnInit() {
@@ -191,7 +193,14 @@ export class SalaEsperaComponent implements OnInit, OnDestroy {
       confirmado: nuevoEstado === 'Ausente' || nuevoEstado === 'Cancelado' ? turno.confirmado : true,
       estado: nuevoEstado
     }).subscribe({
-      next: () => this.cargarTurnos(),
+      next: () => {
+        // H-85 (10/12): recepción hace pasar al paciente, pero la atención la
+        // registra la médica desde su cuenta. Se lo decimos en el momento.
+        if (nuevoEstado === 'En Atencion' && !this.esMedico) {
+          this.toast.info(`${turno.pacienteNombre} pasó al consultorio. La médica registra la atención desde "Mis pacientes de hoy".`);
+        }
+        this.cargarTurnos();
+      },
       error: (err) => console.error('Error al cambiar estado de turno:', err)
     });
   }

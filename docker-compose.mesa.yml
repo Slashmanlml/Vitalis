@@ -2,7 +2,7 @@
 # Vitalis para la mesa del 14 de diciembre.
 #
 # Es el docker-compose.yml de siempre, con cuatro cambios:
-#   - Correo real por ZeptoMail, con un remitente por sector
+#   - Correo real por Resend, con un remitente por sector
 #     (recepcion@ para turnos, medicos@ para consultas y recetas).
 #   - Los enlaces de los correos apuntan al sitio publicado.
 #   - Contenedores con nombre propio (vitalis-mesa-*), con su propia base:
@@ -31,16 +31,18 @@ services:
     container_name: vitalis-mesa-api
     environment:
       Notificaciones__ModoPrueba: ${CORREO_MODO_PRUEBA:-false}
-      Notificaciones__Host: ${SMTP_HOST:-smtp.zeptomail.com}
+      Notificaciones__Host: ${SMTP_HOST:-smtp.resend.com}
       Notificaciones__Puerto: ${SMTP_PUERTO:-587}
-      Notificaciones__Usuario: ${SMTP_USUARIO:-emailapikey}
+      Notificaciones__Usuario: ${SMTP_USUARIO:-resend}
       Notificaciones__Password: ${SMTP_PASSWORD:-}
       Notificaciones__RemitenteEmail: no-responder@vitalis-salud.com
       Notificaciones__RemitenteNombre: Vitalis
       Notificaciones__Remitentes__Recepcion__Email: recepcion@vitalis-salud.com
       Notificaciones__Remitentes__Medicos__Email: medicos@vitalis-salud.com
       # Los pacientes de demostración usan el dominio ficticio email.com: sus
-      # correos no salen a internet. Los reales (portal) sí.
+      # correos van a la casilla de prueba de Resend. Los reales (portal) salen.
+      # Sin RedirigirTodoA la lista de dominios no tiene efecto.
+      Notificaciones__RedirigirTodoA: ${CORREO_REDIRIGIR_A:-delivered@resend.dev}
       Notificaciones__RedirigirSoloDominios: email.com,vitalis.local
       Seguridad__UrlFrontend: ${URL_FRONTEND:-https://demo.vitalis-salud.com}
 
