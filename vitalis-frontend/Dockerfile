@@ -5,7 +5,7 @@
 # estaticos) se sirve con nginx. La imagen final no tiene Node ni node_modules.
 # ---------------------------------------------------------------------------
 
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /origen
 
 # npm ci en lugar de npm install: instala exactamente lo que dice
