@@ -93,7 +93,7 @@ services:
   # pública provisoria que apunta a este nginx. Sirve para probar; para el
   # sitio real está docker-compose.prod.yml, con un túnel propio y dominio.
   tunel-rapido:
-    image: cloudflare/cloudflared:2026.10.7
+    image: cloudflare/cloudflared:2026.12.0
     container_name: vitalis-tunel
     profiles: [tunel]
     command: tunnel --no-autoupdate --url http://frontend:80

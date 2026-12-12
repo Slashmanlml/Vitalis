@@ -108,7 +108,7 @@ services:
   # Tunnels) y en ese mismo panel se indica que el dominio apunta a
   # http://frontend:80. Ver docs/24-despliegue.md.
   tunel:
-    image: cloudflare/cloudflared:2026.10.7
+    image: cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
     <<: [*logs, *endurecido]
     cap_drop: [ALL]

@@ -75,7 +75,7 @@ services:
 
   tunel:
     restart: unless-stopped
-    image: cloudflare/cloudflared:2026.10.7
+    image: cloudflare/cloudflared:2026.12.0
     container_name: vitalis-mesa-tunel
     profiles: [publico]
     command: tunnel --no-autoupdate run
