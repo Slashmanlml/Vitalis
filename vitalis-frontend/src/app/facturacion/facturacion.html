@@ -107,7 +107,7 @@
     </table>
     <div class="cp-pagos" *ngIf="f.pagos.length">
       <strong>Pagos:</strong>
-      <span *ngFor="let p of f.pagos; let ultimo = last">{{ p.fecha | date:'dd/MM/yyyy' }} · {{ p.medioPago }} · $ {{ p.importe | number:'1.2-2' }}{{ ultimo ? '' : ' — ' }}</span>
+      <span *ngFor="let p of f.pagos; let ultimo = last">{{ p.fecha | date:'dd/MM/yyyy' }} · {{ nombreMedioPago(p.medioPago) }} · $ {{ p.importe | number:'1.2-2' }}{{ ultimo ? '' : ' — ' }}</span>
     </div>
     <p class="cp-saldo">Saldo: $ {{ getSaldo(f) | number:'1.2-2' }} · Estado: {{ f.estado }}</p>
     <footer class="cp-leyenda"><strong>Documento no válido como factura.</strong> Comprobante interno generado por Vitalis con fines académicos. Una factura válida requiere emisión electrónica con CAE otorgado por ARCA (ex AFIP).</footer>

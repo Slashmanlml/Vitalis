@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { FacturaService } from '../services/factura.service';
 import { PrestacionService } from '../services/prestacion.service';
 import { ToastService } from '../services/toast.service';
+import { nombreMedioPago } from '../utils/medio-pago';
 import { Factura, CrearFactura, RegistrarPago, TurnoSinFacturar } from '../models/factura.model';
 import { Prestacion } from '../models/prestacion.model';
 import { PrintService } from '../services/print.service';
@@ -94,6 +95,7 @@ export class FacturacionComponent implements OnInit {
   // todas las de OSDE juntas. Se factura igual de a una, revisando cada una.
   filtroCobertura = '';
   filtroProfesional = '';
+  readonly nombreMedioPago = nombreMedioPago;
   /** Al emitir, se abre sola la siguiente atención pendiente del filtro. */
   seguirConLaSiguiente = true;
   /**

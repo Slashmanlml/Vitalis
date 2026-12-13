@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReporteService, EstadisticasGenerales, ConteoPorCategoria, ReporteAgenda } from '../services/reporte.service';
 import { Variacion, etiquetaPeriodo, variacion, variacionEnPuntos } from '../utils/variacion';
+import { nombreMedioPago } from '../utils/medio-pago';
 import { ReporteFacturacionService, ResumenFinanciero, FacturacionPorObraSocialItem, CobranzaPorMedioPagoItem, LiquidacionProfesionalItem } from '../services/reporte-facturacion.service';
 import { ProfesionalService } from '../services/profesional.service';
 import { PacienteService } from '../services/paciente.service';
@@ -448,7 +449,7 @@ export class ReportesComponent implements OnInit {
     if (!items || !items.length) return [];
     const max = Math.max(...items.map(i => i.totalCobrado), 1);
     return items.map(i => ({
-      etiqueta: i.medioPago,
+      etiqueta: nombreMedioPago(i.medioPago),
       monto: i.totalCobrado,
       cantidad: i.cantidadPagos,
       porcentaje: Math.round((i.totalCobrado / max) * 100)
