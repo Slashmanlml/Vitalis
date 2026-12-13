@@ -415,3 +415,8 @@
   .ref-ayuda { display: none; }
   .rango { min-width: 150px; font-size: 0.875rem; }
 }
+
+/* Médico: la agenda es solo de consulta (la maneja recepción). */
+.celda.solo-lectura { cursor: default; }
+.celda.solo-lectura:hover { background: inherit; }
+.celda.solo-lectura .turno-chip { cursor: default; }

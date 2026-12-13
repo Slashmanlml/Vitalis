@@ -75,6 +75,7 @@
              [class.pasada]="cel.pasado"
              [class.ocupada]="cel.turnos.length"
              [class.es-hoy]="esHoy(cel.columna)"
+             [class.solo-lectura]="soloLectura"
              [title]="cel.bloqueo ? 'Bloqueado: ' + cel.bloqueo.motivo : ''"
              (click)="clickCelda(cel)">
 
@@ -95,7 +96,7 @@
             </span>
           </button>
 
-          <span class="mas-turno" *ngIf="!cel.turnos.length && !cel.bloqueo && !cel.pasado">+</span>
+          <span class="mas-turno" *ngIf="!soloLectura && !cel.turnos.length && !cel.bloqueo && !cel.pasado">+</span>
         </div>
       </ng-container>
 

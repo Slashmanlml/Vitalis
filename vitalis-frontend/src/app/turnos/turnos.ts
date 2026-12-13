@@ -168,6 +168,9 @@ export class TurnosComponent implements OnInit {
   fechaInicialSelector = '';
 
   abrirNuevo() {
+    // La agenda la maneja recepción: el médico no abre formularios de turnos
+    // (el servidor igual lo rechaza; esto evita que la pantalla lo sugiera).
+    if (this.esMedico) return;
     this.editMode = false; this.selectedTurno = null;
     this.form = {
       pacienteId: 0,
@@ -188,7 +191,7 @@ export class TurnosComponent implements OnInit {
    * tiene su propio botón y su propio estado.
    */
   abrirEditar(t: Turno) {
-    if (!this.puedeReprogramar(t)) return;
+    if (this.esMedico || !this.puedeReprogramar(t)) return;
     this.editMode = true; this.selectedTurno = t;
     this.form = {
       pacienteId: t.pacienteId, profesionalId: t.profesionalId,
@@ -326,6 +329,13 @@ export class TurnosComponent implements OnInit {
     // muestra el ErrorInterceptor global; acá no se repite el aviso.
     if (this.editMode && this.selectedTurno) {
       const t = this.selectedTurno;
+      // Sin cambio de horario ni de cobertura no hay nada que reprogramar:
+      // no se avisa "reprogramado" si el turno quedó igual.
+      const mismoHorario = new Date(this.form.fechaHora).getTime() === new Date(t.fechaHora).getTime();
+      if (mismoHorario && this.form.obraSocialId === t.obraSocialId) {
+        this.toastService.info('No hubo cambios: elegí otro horario para reprogramar.');
+        return;
+      }
       const dto: EditarTurno = {
         pacienteId: t.pacienteId, profesionalId: t.profesionalId,
         obraSocialId: this.form.obraSocialId, fechaHora: this.form.fechaHora,
@@ -443,6 +453,7 @@ export class TurnosComponent implements OnInit {
    * en vez de obligar a recargar la fecha a mano.
    */
   agendarEnSlot(slot: SlotLibre) {
+    if (this.esMedico) return;
     this.abrirNuevo();
     this.form.fechaHora = slot.fechaHora.toISOString();
     this.fechaInicialSelector = fechaLocalISO(slot.fechaHora);

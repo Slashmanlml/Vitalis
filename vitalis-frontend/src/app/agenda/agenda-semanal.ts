@@ -54,6 +54,8 @@ export class AgendaSemanalComponent implements OnInit, OnChanges {
   @Input() profesionales: Profesional[] = [];
   /** Si el usuario es Médico, la agenda se fija a su propia columna. */
   @Input() profesionalFijo: number | null = null;
+  /** Solo consulta (médico): no se dan ni se reprograman turnos desde acá. */
+  @Input() soloLectura = false;
 
   @Output() slotSeleccionado = new EventEmitter<SlotLibre>();
   @Output() turnoSeleccionado = new EventEmitter<Turno>();
@@ -257,6 +259,7 @@ export class AgendaSemanalComponent implements OnInit, OnChanges {
   // ---------------------------------------------------------------- interacción
 
   clickCelda(celda: Celda) {
+    if (this.soloLectura) return;
     if (celda.bloqueo || celda.pasado || celda.turnos.length) return;
     const prof = celda.columna.profesionalId ?? this.profesionalFijo ?? null;
     this.slotSeleccionado.emit({ fechaHora: celda.inicio, profesionalId: prof });
@@ -264,6 +267,7 @@ export class AgendaSemanalComponent implements OnInit, OnChanges {
 
   clickTurno(turno: Turno, evento: MouseEvent) {
     evento.stopPropagation();
+    if (this.soloLectura) return;
     this.turnoSeleccionado.emit(turno);
   }
 

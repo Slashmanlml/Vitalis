@@ -26,6 +26,7 @@
     [turnos]="turnos"
     [profesionales]="profesionales"
     [profesionalFijo]="userRol === 'Medico' ? userProfId : null"
+    [soloLectura]="esMedico"
     (slotSeleccionado)="agendarEnSlot($event)"
     (turnoSeleccionado)="abrirEditar($event)">
   </app-agenda-semanal>
