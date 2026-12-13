@@ -84,7 +84,8 @@ export class FacturacionComponent implements OnInit {
 
   cargarSinFacturar() {
     this.facturaService.obtenerSinFacturar().subscribe({
-      next: d => { this.sinFacturar = d; this.cdr.detectChanges(); },
+      // Una respuesta que llega tarde no vuelve a mostrar lo ya facturado.
+      next: d => { this.sinFacturar = d.filter(t => !this.facturadasRecien.has(t.turnoId)); this.cdr.detectChanges(); },
       error: err => console.error('No se pudieron cargar las atenciones sin facturar', err)
     });
   }
@@ -95,6 +96,12 @@ export class FacturacionComponent implements OnInit {
   filtroProfesional = '';
   /** Al emitir, se abre sola la siguiente atención pendiente del filtro. */
   seguirConLaSiguiente = true;
+  /**
+   * Turnos facturados en esta pantalla. Facturando rápido, la lista del
+   * servidor puede llegar atrasada y proponer como "siguiente" una atención
+   * ya facturada: el servidor la rechaza y el formulario quedaba trabado.
+   */
+  private facturadasRecien = new Set<number>();
 
   get coberturasPendientes(): string[] {
     return [...new Set(this.sinFacturar.map(t => t.obraSocialNombre))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -164,13 +171,15 @@ export class FacturacionComponent implements OnInit {
       detalles: this.items.map(i => ({ prestacionId: i.prestacionId, cantidad: i.cantidad }))
     };
     // La siguiente se calcula antes de recargar: la de abajo en la lista filtrada.
-    const lista = this.pendientesFiltradas;
+    const lista = this.pendientesFiltradas.filter(x => !this.facturadasRecien.has(x.turnoId));
     const actual = lista.findIndex(x => x.turnoId === dto.turnoId);
     const siguiente = this.seguirConLaSiguiente
       ? (lista[actual + 1] ?? lista.find(x => x.turnoId !== dto.turnoId) ?? null)
       : null;
     this.facturaService.crear(dto).subscribe({
       next: f => {
+        this.facturadasRecien.add(dto.turnoId);
+        this.sinFacturar = this.sinFacturar.filter(x => x.turnoId !== dto.turnoId);
         this.toast.success(`Factura N.º ${f.id} emitida`);
         this.atencion = null;
         this.emitiendo = false;
@@ -179,7 +188,20 @@ export class FacturacionComponent implements OnInit {
         if (siguiente) this.facturar(siguiente);
         this.cdr.detectChanges();
       },
-      error: err => { console.error('No se pudo emitir la factura', err); this.emitiendo = false; this.cdr.detectChanges(); }
+      error: err => {
+        console.error('No se pudo emitir la factura', err);
+        this.emitiendo = false;
+        // 409: la atención ya está facturada (el aviso lo da el interceptor).
+        // Se cierra el formulario y se recarga la lista, en vez de dejarlo
+        // abierto con una atención que el servidor ya no acepta.
+        if (err?.status === 409) {
+          this.facturadasRecien.add(dto.turnoId);
+          this.atencion = null;
+          this.cargarFacturas();
+          this.cargarSinFacturar();
+        }
+        this.cdr.detectChanges();
+      }
     });
   }
 
