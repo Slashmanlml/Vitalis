@@ -30,7 +30,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -75,7 +75,7 @@ jobs:
       run:
         working-directory: vitalis-frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Angular 22 necesita Node 22.22 o más nuevo.
       - uses: actions/setup-node@v4
@@ -111,7 +111,7 @@ jobs:
     outputs:
       etiqueta: ${{ steps.nombres.outputs.etiqueta }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # ghcr.io exige minúsculas y el usuario de GitHub es "Slashmanlml".
       - name: Nombres de las imágenes
@@ -167,7 +167,7 @@ jobs:
       group: despliegue-produccion
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Sin acciones de terceros: ssh y scp comunes. La huella del servidor
       # (SSH_KNOWN_HOSTS) se carga a mano una vez, así nadie puede hacerse
